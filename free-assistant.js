@@ -10,6 +10,7 @@ const activities = {
   verify: 'أطابق الأسانيد مع النصوص الرسمية المتاحة…'
 };
 let narrative = '', turns = [], pending = null, previousAnswer = '';
+const sessionId = globalThis.crypto?.randomUUID?.();
 let activeRequest = null, follow = true, draft = null, documentText = '', reading = 0;
 let fileVersion = 0, returnFocus = false, editing = null;
 const recentChat = [];
@@ -467,7 +468,7 @@ function send(origin) {
       {transform:'none'}
     ], {duration:210,easing:'cubic-bezier(.2,.8,.25,1)'});
   }
-  draft = {row,text,index,record,payload:{query,turns:next,document:documentText,interactive:true,
+  draft = {row,text,index,record,payload:{sessionId,query,turns:next,document:documentText,interactive:true,
     recentChat:recentChat.slice(),revision:record ? text : '',revisionIndex:record ? index : null}};
   if (record) closeEdit();
   if (documentText && fileChanged && !record) {

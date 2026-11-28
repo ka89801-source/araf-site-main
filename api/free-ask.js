@@ -5,7 +5,7 @@
 // Node.js 20+ / Vercel
 // Compatible with current free-assistant.js
 
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 
 const { verifyLegalReferences, createSourceReader, sourceURL } = require('./_legal-verification');
 
@@ -438,7 +438,7 @@ async function readResearchStream(response, onSearch) {
   return final;
 }
 
-async function responseAPI(params, signal, onSearch) {
+async function responseAPI(params, signal, onSearch, metrics) {
   if (!process.env.OPENAI_API_KEY) {
     throw new ApiError(
       503,
@@ -447,88 +447,104 @@ async function responseAPI(params, signal, onSearch) {
     );
   }
 
-  const response = await fetch(
-    'https://api.openai.com/v1/responses',
-    {
-      method: 'POST',
-      signal,
-      headers: {
-        Authorization:
-          'Bearer ' + process.env.OPENAI_API_KEY,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        ...params,
-        ...(onSearch ? {stream:true} : {}),
-        store: false
-      })
-    }
-  );
-
-  const streamed = onSearch && response.ok && response.headers.get('content-type')?.includes('text/event-stream');
-  const data = streamed ? await readResearchStream(response, onSearch) : await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const code = String(data?.error?.code || '');
-
-    if (
-      response.status === 401 ||
-      response.status === 403 ||
-      code === 'model_not_found'
-    ) {
-      throw new ApiError(
-        503,
-        'model_access',
-        'تحقق من صلاحية النموذج ومفتاح OpenAI.'
-      );
-    }
-
-    if (response.status === 429) {
-      throw new ApiError(
-        503,
-        'busy',
-        'الخدمة مشغولة حاليًا، أعد المحاولة.'
-      );
-    }
-
-    if (
-      response.status === 402 ||
-      /quota|billing|credits/i.test(code)
-    ) {
-      throw new ApiError(
-        503,
-        'quota',
-        'رصيد خدمة الذكاء الاصطناعي غير متاح.'
-      );
-    }
-
-    throw new ApiError(
-      502,
-      'provider',
-      'تعذر الاتصال بمحرك الإجابة.'
-    );
-  }
-
-  if (data?.status !== 'completed') {
-    throw new ApiError(
-      502,
-      'incomplete',
-      'لم تكتمل الإجابة في الوقت المتاح.'
-    );
-  }
-
+  const phase = params.text.format.name === 'aaraf_intake' ? 'plan' : 'research';
+  const started = performance.now();
+  if (metrics) metrics[phase].calls++;
   try {
-    return {
-      parsed: JSON.parse(textOf(data)),
-      data
-    };
-  } catch {
-    throw new ApiError(
-      502,
-      'format',
-      'تعذرت قراءة إجابة المحرك.'
+    const response = await fetch(
+      'https://api.openai.com/v1/responses',
+      {
+        method: 'POST',
+        signal,
+        headers: {
+          Authorization:
+            'Bearer ' + process.env.OPENAI_API_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ...params,
+          ...(onSearch ? {stream:true} : {}),
+          store: false
+        })
+      }
     );
-  }
+
+    const streamed = onSearch && response.ok && response.headers.get('content-type')?.includes('text/event-stream');
+    const data = streamed ? await readResearchStream(response, onSearch) : await response.json().catch(() => null);
+
+    if (metrics && data) {
+      const aggregate = metrics[phase], usage = data.usage;
+      aggregate.tools += (data.output || []).filter(item => item.type === 'web_search_call').length;
+      if (usage) {
+        aggregate.metered++;
+        aggregate.input += usage.input_tokens || 0;
+        aggregate.cached += usage.input_tokens_details?.cached_tokens || 0;
+        aggregate.output += usage.output_tokens || 0;
+        aggregate.reasoning += usage.output_tokens_details?.reasoning_tokens || 0;
+      }
+    }
+    if (!response.ok) {
+      const code = String(data?.error?.code || '');
+
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        code === 'model_not_found'
+      ) {
+        throw new ApiError(
+          503,
+          'model_access',
+          'تحقق من صلاحية النموذج ومفتاح OpenAI.'
+        );
+      }
+
+      if (response.status === 429) {
+        throw new ApiError(
+          503,
+          'busy',
+          'الخدمة مشغولة حاليًا، أعد المحاولة.'
+        );
+      }
+
+      if (
+        response.status === 402 ||
+        /quota|billing|credits/i.test(code)
+      ) {
+        throw new ApiError(
+          503,
+          'quota',
+          'رصيد خدمة الذكاء الاصطناعي غير متاح.'
+        );
+      }
+
+      throw new ApiError(
+        502,
+        'provider',
+        'تعذر الاتصال بمحرك الإجابة.'
+      );
+    }
+
+    if (data?.status !== 'completed') {
+      throw new ApiError(
+        502,
+        'incomplete',
+        'لم تكتمل الإجابة في الوقت المتاح.'
+      );
+    }
+
+    try {
+      return {
+        parsed: JSON.parse(textOf(data)),
+        data
+      };
+    } catch {
+      throw new ApiError(
+        502,
+        'format',
+        'تعذرت قراءة إجابة المحرك.'
+      );
+    }
+  } finally { if (metrics) metrics[phase].ms += Math.round(performance.now()-started); }
 }
 
 function validSource(value) {
@@ -722,7 +738,7 @@ function lateQuestion(fact,plan,item) {
   return choice.route === 'ask' ? choice.clarification : null;
 }
 
-async function getPlan(item,signal,repair) {
+async function getPlan(item,signal,repair,metrics) {
   const latest = latestMessage(item);
   const { parsed: plan } = await responseAPI(
     {
@@ -751,7 +767,7 @@ async function getPlan(item,signal,repair) {
         }
       }
     },
-    signal
+    signal, undefined, metrics
   );
 
   return plan;
@@ -764,12 +780,12 @@ function currentCase(plan,item) {
     history:item.history.slice(start+1), document:plan.use_document ? item.document : ''};
 }
 
-async function processCase(item, progress, signal) {
+async function processCase(item, progress, signal, metrics) {
   progress('understand');
   let plan, decision, scoped, repair;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      plan = await getPlan(item,signal,repair);
+      plan = await getPlan(item,signal,repair,metrics);
     } catch (error) {
       if (attempt || !['format','incomplete'].includes(error.code)) throw error;
       repair = {reason:'اختصر الخطة وأعد بنية مكتملة.'};
@@ -864,7 +880,7 @@ async function processCase(item, progress, signal) {
     const { parsed, data } = await responseAPI(
       request,
       signal,
-      SEARCH_ON ? reader.prefetch : undefined
+      SEARCH_ON ? reader.prefetch : undefined, metrics
     );
 
     if (parsed.kind === 'clarification') {
@@ -893,6 +909,7 @@ async function processCase(item, progress, signal) {
     checked = await verifyLegalReferences({answer:parsed.answer, references, sources, domains:OFFICIAL, signal, reader});
   } finally { reader.stop(); }
   const {elapsedMs, findings, matched, needsReview, missingArticles} = checked;
+  Object.assign(metrics,{verifyMs:elapsedMs,matched,referenceCount:findings.length});
   const counts = {};
   for (const {status} of findings) counts[status] = (counts[status] || 0) + 1;
   console.info('aaraf.legal_verification', {elapsedMs, counts, missingCount:missingArticles.length});
@@ -970,6 +987,10 @@ module.exports = async function handler(req, res) {
   ]);
 
   const start = Date.now();
+  const counters = () => ({calls:0,tools:0,metered:0,input:0,cached:0,output:0,reasoning:0,ms:0});
+  const metrics = {requestId,plan:counters(),research:counters(),outcome:'cancelled',verifyMs:0};
+  const onClose = () => { if (!res.writableEnded) abort.abort(); };
+  res.on?.('close',onClose);
   let stage = 'input';
 
   const send = event => {
@@ -1003,12 +1024,19 @@ module.exports = async function handler(req, res) {
         : req.body;
 
     const item = inputCase(body);
+    if (/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.sessionId || '')) {
+      metrics.session = createHash('sha256').update(body.sessionId.toLowerCase()).digest('hex').slice(0,24);
+    }
+    metrics.correction = Boolean(item.revision);
+    metrics.turn = item.history.length;
 
     const result = await processCase(
       item,
       progress,
-      signal
+      signal, metrics
     );
+    metrics.outcome = result.kind;
+    if (result.kind === 'clarification' && item.history.length === 0) metrics.firstQuestionMs = Date.now()-start;
 
     if (stream) {
       send({
@@ -1045,6 +1073,7 @@ module.exports = async function handler(req, res) {
                 'حدث خطأ أثناء إعداد الإجابة.'
               );
 
+    metrics.outcome = failure.code;
     console.error('aaraf-ai', {
       requestId,
       stage,
@@ -1071,6 +1100,8 @@ module.exports = async function handler(req, res) {
 
   } finally {
     req.off?.('aborted', onAbort);
+    res.off?.('close',onClose);
+    console.info('aaraf.metrics',JSON.stringify({...metrics,totalMs:Date.now()-start}));
   }
 };
 
