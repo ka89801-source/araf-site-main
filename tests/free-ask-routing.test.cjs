@@ -52,3 +52,26 @@ test('a revised earlier fact is the current message and keeps the intervening hi
   const input=JSON.parse(calls[0].input);
   assert.equal(input.latest,'اثنتان');assert.equal(input.revised_turn_index,0);assert.equal(input.conversation.length,2);
 });
+
+const ready = {action:'answer',open_facts:[],research_topics:['نظام العمل شخص_سري 12345']};
+const researchFact = {key:'service.notice',issue:'أثر الإشعار',state:'missing',impact:'critical',
+  question:'هل استلمت إشعار الإنهاء؟',reason:'يحدد الإجراء المتاح.'};
+test('research can return one new decisive clarification through the existing stream',async t=>{
+  const {calls,events,result} = await run(t,{query:'راجعت عقدي',interactive:true},
+    [ready,{kind:'clarification',clarification:researchFact,answer:''}]);
+  assert.equal(result.kind,'clarification');
+  assert.deepEqual(events.filter(e=>e.event==='stage').map(e=>e.stage),['understand','search']);
+  assert.deepEqual(JSON.parse(calls[1].input).analysis_plan.research_topics,['نظام العمل']);
+  assert.equal(calls[1].store,false);
+});
+test('late question cannot reopen a skipped fact and uses its conditional alternative',async t=>{
+  const turn={kind:'clarification',topic:researchFact.key,question:researchFact.question,answer:'لا أعرف',skipped:true};
+  const {result,calls} = await run(t,{query:'عقدي',turns:[turn],interactive:true},
+    [ready,{kind:'clarification',clarification:researchFact,answer:'تتوقف النتيجة على إثبات الإشعار.'}]);
+  assert.equal(result.kind,'answer');assert.equal(calls.length,2);
+  assert.match(result.content,/تتوقف النتيجة/);
+});
+test('malformed planning gets exactly one repair, never an accidental analysis',async t=>{
+  const {calls,result} = await run(t,{query:'حقوقي',interactive:true},[{action:'ask'},{action:'ask'}]);
+  assert.equal(calls.length,2);assert.equal(result.code,'intake');
+});

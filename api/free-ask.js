@@ -9,7 +9,7 @@ const { randomUUID } = require('node:crypto');
 
 const { verifyLegalReferences, createSourceReader, sourceURL } = require('./_legal-verification');
 
-const {decideCase} = require('./_case-decision');
+const {decideCase, researchProfile} = require('./_case-decision');
 
 const OFFICIAL = [
   'boe.gov.sa',
@@ -205,6 +205,8 @@ const PLAN_SCHEMA = schema({
 });
 
 const ANSWER_SCHEMA = schema({
+  kind:enumeration('answer','clarification'),
+  clarification:{anyOf:[factSchema,{type:'null'}]},
   answer: str,
   source_urls: strings,
   legal_references: {type: 'array', items: schema({law:str, article:str, quote:str, url:str})}
@@ -244,6 +246,8 @@ label_only عندما يُطلب تقدير حقوق في واقعة شخصية 
 // المرحلة الثانية: الإجابة القانونية
 
 const ANSWER_PROMPT = `
+يمكن إرجاع kind=clarification لواقعة حاسمة جديدة كشفها البحث وحده. عندئذ اكتب سؤالا واحدا مع سبب أثره، وقدّم في answer تحليلا مشروطا احتياطيا إذا تعذر سؤال العميل. عند الإجابة اجعل clarification=null.
+صغ البحث بمصطلحات نظامية مجردة عن الهوية. لا ترسل للبحث أسماء أو أرقام أو عبارات من مستند خاص. ابحث عن النص والاستثناء والتعديل النافذ وقت الواقعة. ميز بين النظام واللائحة والإرشاد الإجرائي والاجتهاد. لا تكرر روابط المصادر داخل المتن.
 راجع خطة البحث على ضوء المستند والوقائع الأصلية وصححها عند الحاجة. إذا كانت الجاهزية مشروطة فحدد الواقعة الفاصلة وأثر كل احتمال في موضع النتيجة ولا تجزم بما يتوقف عليها.
 أنت المساعد القانوني الذكي لمنصة أعراف للخدمات القانونية،
 ومتخصص في الأنظمة والقوانين السعودية.
@@ -688,6 +692,33 @@ function latestMessage(item) {
     : last?.question) || item.query;
 }
 
+// A repeated report is represented once. Questions, corrections and evidence stay verbatim.
+function modelHistory(history) {
+  const reports = new Map();
+  return history.map((turn,index) => {
+    if (turn.kind !== 'followup' || !turn.answer) return turn;
+    if (reports.has(turn.answer)) return {...turn,answer:'',same_report_as_turn:reports.get(turn.answer)};
+    reports.set(turn.answer,index);
+    return turn;
+  });
+}
+
+// Only pre-approved legal vocabulary can be copied into suggested web-search topics.
+const researchVocabulary = new Set(('نظام لائحة العمل الأحوال الشخصية المعاملات المدنية الإثبات التنفيذ المرافعات المحاكم التجارية الشركات التحكيم الإفلاس الإجراءات الجزائية الاختصاص الاعتراض الدعوى الميعاد التبليغ الحضانة النفقة الزواج الخلع الفسخ النكاح الزيارة التعويض الضرر السببية المسؤولية الإنهاء الفصل الاستقالة مكافأة نهاية الخدمة الأجور العقد العقدي الجزائي الشرط الأجرة الإيجار التوريد الملكية التأمين الضريبة الوكالة الشراكة السريان التعديلات الاستثناءات الحقوق الالتزامات المستندات الأدلة الأهلية').split(' ').map(norm));
+function publicTopics(topics) {
+  return (Array.isArray(topics) ? topics : []).slice(0,12).map(topic =>
+    String(topic).split(/[^\p{L}]+/u).filter(word => researchVocabulary.has(norm(word))).slice(0,12).join(' ')
+  ).filter(Boolean);
+}
+
+function lateQuestion(fact,plan,item) {
+  if (!fact || fact.impact !== 'critical' || fact.state !== 'missing' || plan.user_requests_finish) return null;
+  if (plan.open_facts.some(f => norm(f.key) === norm(fact.key)) ||
+      item.history.some(t => t.kind === 'clarification' && norm(t.topic) === norm(fact.key))) return null;
+  const choice = decideCase({...plan,action:'ask',open_facts:[fact]},item);
+  return choice.route === 'ask' ? choice.clarification : null;
+}
+
 async function getPlan(item,signal,repair) {
   const latest = latestMessage(item);
   const { parsed: plan } = await responseAPI(
@@ -698,7 +729,7 @@ async function getPlan(item,signal,repair) {
       input: JSON.stringify({
         query: item.query,
         document: item.document,
-        conversation: item.history,
+        conversation: modelHistory(item.history),
         latest,
         is_revision: Boolean(item.revision),
         revised_turn_index: item.revisionIndex,
@@ -758,7 +789,7 @@ async function processCase(item, progress, signal) {
   }
   if (decision?.route === 'ask') return decision.clarification;
   if (decision?.route !== 'analyze') throw new ApiError(502,'intake','تعذر تحديد الاستيضاح اللازم. أعد المحاولة.');
-  const analysisPlan = {issues:plan.issues, research_topics:plan.research_topics,
+  const analysisPlan = {issues:plan.issues, research_topics:publicTopics(plan.research_topics),
     known_facts:plan.known_facts, possible_characterizations:plan.possible_characterizations,
     complexity:plan.complexity, conditional:decision.conditional, unresolved:decision.unresolved,
     user_requests_finish:plan.user_requests_finish};
@@ -772,7 +803,7 @@ async function processCase(item, progress, signal) {
     input: JSON.stringify({
       query: scoped.query,
       document: scoped.document,
-      conversation: scoped.history,
+      conversation: modelHistory(scoped.history),
       analysis_plan:analysisPlan
     }),
 
@@ -812,6 +843,15 @@ async function processCase(item, progress, signal) {
     ];
   }
 
+  if (process.env.AARAF_AI_ADAPTIVE_RESEARCH === 'on') {
+    const profile = researchProfile(plan);
+    request.reasoning.effort = profile.effort;
+    request.max_output_tokens = profile.maxOutputTokens;
+    if (SEARCH_ON) {
+      request.tools[0].search_context_size = profile.context;
+      request.max_tool_calls = profile.maxToolCalls;
+    }
+  }
   const reader = createSourceReader(OFFICIAL, undefined, signal);
   let checked, answer;
   try {
@@ -821,6 +861,10 @@ async function processCase(item, progress, signal) {
       SEARCH_ON ? reader.prefetch : undefined
     );
 
+    if (parsed.kind === 'clarification') {
+      const question = lateQuestion(parsed.clarification,plan,scoped);
+      if (question) return question;
+    }
     progress('verify');
 
     if (
