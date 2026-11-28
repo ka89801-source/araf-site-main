@@ -6,10 +6,24 @@ const BLOCKED = new Set(['unknown', 'declined']);
 const normalize = x => String(x ?? '').normalize('NFKC')
   .replace(/[\u064b-\u065f\u0670ـ]/g, '').replace(/[أإآ]/g, 'ا')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
-const declined = s => /^(?:لا اعرف|لا ادري|ما ?ادري|ما ?اعرف|غير معروف|ما عندي علم|لا اريد الاجابه|لا ارغب في الاجابه|افضل عدم الافصاح)$/.test(normalize(s).replace(/ة/g,'ه'));
+const declined = s => /^(?:لا اعرف|لا ادري|لا اعلم|مدري|ما اتذكر|لا اتذكر|ما ?ادري|ما ?اعرف|غير معروف|ما عندي علم|ارفض الافصاح|لا ارغب بالافصاح|لا اريد الافصاح|لا اريد الاجابه|لا ارغب في الاجابه|افضل عدم الافصاح)$/.test(normalize(s).replace(/ة/g,'ه'));
 const clean = (s, n) => typeof s === 'string' ? s.trim().slice(0,n) : '';
+// Conservative near-duplicate check. Semantic fact identity otherwise comes from the planner.
+function similarQuestion(first,second) {
+  const a=normalize(first), b=normalize(second);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const tokens = value => new Set(value.split(' ').filter(w=>!['هل','يمكن','يمكنك','توضيح','لي','ان','ما','هو','هي','فضلا'].includes(w)));
+  const x=tokens(a), y=tokens(b);
+  const common=[...x].filter(word=>y.has(word)).length;
+  return common >= 3 && common/Math.max(x.size,y.size) >= .8;
+}
+function sameFact(turn,fact) {
+  return turn.kind === 'clarification' && (normalize(turn.topic) === normalize(fact.key) ||
+    similarQuestion(turn.question,fact.question));
+}
 function questionFor(fact, history) {
-  const same = history.filter(t=>t.kind==='clarification' && normalize(t.topic)===normalize(fact.key));
+  const same = history.filter(t=>sameFact(t,fact));
   // An explicit refusal or unknown closes this fact, not the whole intake.
   // A later substantive answer supersedes an earlier refusal.
   const recent = same.at(-1);
@@ -17,10 +31,10 @@ function questionFor(fact, history) {
   const asked = new Set(history.filter(t=>t.kind==='clarification').map(t=>normalize(t.question)));
   // Allow a genuinely different question about an unresolved fact once.
   // The planner must describe a new discriminating fact, not paraphrase.
-  if (same.length >= 2) return null;
+  if (same.length >= 2 && fact.state !== 'conflict') return null;
   for (const value of (same.length && fact.state !== 'conflict' ? [fact.alternative] : [fact.question, fact.alternative])) {
     const question=clean(value,500);
-    if (!question || asked.has(normalize(question))) continue;
+    if (!question || [...asked].some(prior=>similarQuestion(question,prior))) continue;
     return {kind:'clarification', question, topic:clean(fact.key,120),
       reason:clean(fact.reason,400),
       choices:value===fact.question && Array.isArray(fact.choices)
@@ -53,7 +67,7 @@ function decideCase(plan, item, {historyLimit=36}={}) {
     if (plan.factual_basis==='label_only' && !facts.length) return {route:'repair_plan'};
     // An actionable fact with malformed question is a planner defect, not readiness.
     for (const fact of pending) {
-      const previous=history.filter(t=>t.kind==='clarification' && normalize(t.topic)===normalize(fact.key));
+      const previous=history.filter(t=>sameFact(t,fact));
       const last = previous.at(-1);
       if (!(last && (last.skipped || declined(last.answer)))) return {route:'repair_plan'};
     }
@@ -67,4 +81,4 @@ function researchProfile(plan) {
   if(plan.complexity==='simple') return {effort:'low',context:'medium',maxToolCalls:5,maxOutputTokens:4500};
   return {effort:'medium',context:'medium',maxToolCalls:7,maxOutputTokens:7500};
 }
-module.exports={decideCase,researchProfile};
+module.exports={decideCase,researchProfile,declined,similarQuestion};

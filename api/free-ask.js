@@ -10,7 +10,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const { verifyLegalReferences, createSourceReader, sourceURL } = require('./_legal-verification');
 
 const {retrieveArticles} = require('./_legal-library');
-const {decideCase, researchProfile} = require('./_case-decision');
+const {decideCase, researchProfile, declined, similarQuestion} = require('./_case-decision');
 
 const OFFICIAL = [
   'boe.gov.sa',
@@ -524,6 +524,10 @@ async function responseAPI(params, signal, onSearch, metrics) {
       );
     }
 
+    if (data?.status === 'failed' || data?.output?.some(message =>
+      message.content?.some?.(part => part.type === 'refusal'))) {
+      throw new ApiError(502,'provider_refused','تعذر إعداد رد لهذا الطلب. يمكنك تعديل رسالتك.');
+    }
     if (data?.status !== 'completed') {
       throw new ApiError(
         502,
@@ -733,7 +737,7 @@ function publicTopics(topics) {
 function lateQuestion(fact,plan,item) {
   if (!fact || fact.impact !== 'critical' || fact.state !== 'missing' || plan.user_requests_finish) return null;
   if (plan.open_facts.some(f => norm(f.key) === norm(fact.key)) ||
-      item.history.some(t => t.kind === 'clarification' && norm(t.topic) === norm(fact.key))) return null;
+      item.history.some(t => t.kind === 'clarification' && (norm(t.topic) === norm(fact.key) || similarQuestion(t.question,fact.question)))) return null;
   const choice = decideCase({...plan,action:'ask',open_facts:[fact]},item);
   return choice.route === 'ask' ? choice.clarification : null;
 }
@@ -794,7 +798,7 @@ async function processCase(item, progress, signal, metrics) {
     if (plan?.user_requests_finish) {
       const quote = norm(plan.finish_quote);
       plan.user_requests_finish = !!quote && norm(latestMessage(item)).includes(quote) &&
-        !/^(لا اعرف|ما ?ادري|لا ادري|لا اعلم)$/.test(quote);
+        !declined(quote) && !declined(latestMessage(item));
     }
     scoped = currentCase(plan,item);
     decision = decideCase(plan,scoped);
@@ -875,7 +879,7 @@ async function processCase(item, progress, signal, metrics) {
     }
   }
   const reader = createSourceReader(OFFICIAL, undefined, signal);
-  let checked, answer;
+  let checked;
   try {
     const { parsed, data } = await responseAPI(
       request,
@@ -905,7 +909,6 @@ async function processCase(item, progress, signal, metrics) {
       ...references.map(ref => ref?.url),
       ...(Array.isArray(parsed.source_urls) ? parsed.source_urls : [])
     ]);
-    answer = parsed.answer.trim();
     checked = await verifyLegalReferences({answer:parsed.answer, references, sources, domains:OFFICIAL, signal, reader});
   } finally { reader.stop(); }
   const {elapsedMs, findings, matched, needsReview, missingArticles} = checked;

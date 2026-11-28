@@ -75,3 +75,11 @@ test('malformed planning gets exactly one repair, never an accidental analysis',
   const {calls,result} = await run(t,{query:'حقوقي',interactive:true},[{action:'ask'},{action:'ask'}]);
   assert.equal(calls.length,2);assert.equal(result.code,'intake');
 });
+
+test('an independent followup starts new analysis without unrelated documents',async t=>{
+  const {calls}=await run(t,{query:'قضيتي الأولى',document:'مرفق القضية الأولى',interactive:true,
+    turns:[{kind:'followup',question:'سؤال مستقل عن الإيجار',answer:'تقرير القضية الأولى'}]},
+    [{...ready,case_start_turn:0,use_document:false},{kind:'answer',answer:'تحليل الإيجار.'}]);
+  const input=JSON.parse(calls[1].input);
+  assert.equal(input.query,'سؤال مستقل عن الإيجار');assert.equal(input.document,'');assert.deepEqual(input.conversation,[]);
+});
