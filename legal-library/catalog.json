@@ -1,0 +1,16 @@
+[
+  {
+    "law_id": "civil-transactions", "law_name": "نظام المعاملات المدنية", "article_number": "120",
+    "text": "كل خطأ سبب ضرراً للغير يُلزم من ارتكبه بالتعويض.",
+    "source_url": "https://www.uqn.gov.sa/details?p=23125", "version": "gazette-23125",
+    "effective_from": null, "effective_to": null, "last_verified_at": null, "status": "candidate",
+    "amendments": [], "related_articles": [], "topics": ["تعويض","ضرر","مسؤولية","خطأ"]
+  },
+  {
+    "law_id": "personal-status", "law_name": "نظام الأحوال الشخصية", "article_number": "124",
+    "text": "الحضانة هي حفظ من لا يستقل بنفسه عما يضره، وتربيته والقيام على مصالحه بما في ذلك التعليم والعلاج.",
+    "source_url": "https://www.uqn.gov.sa/details?p=19139", "version": "gazette-19139",
+    "effective_from": null, "effective_to": null, "last_verified_at": null, "status": "candidate",
+    "amendments": [], "related_articles": [], "topics": ["الحضانة","حضانة","تربية","المحضون"]
+  }
+]

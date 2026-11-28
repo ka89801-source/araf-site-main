@@ -9,6 +9,7 @@ const { randomUUID } = require('node:crypto');
 
 const { verifyLegalReferences, createSourceReader, sourceURL } = require('./_legal-verification');
 
+const {retrieveArticles} = require('./_legal-library');
 const {decideCase, researchProfile} = require('./_case-decision');
 
 const OFFICIAL = [
@@ -198,7 +199,7 @@ const factSchema = schema({
 const PLAN_SCHEMA = schema({
   action:enumeration('conversation','ask','answer'), reply:str,
   factual_basis:enumeration('not_material','described','label_only'),
-  complexity:enumeration('simple','standard','complex'), issues:strings, research_topics:strings,
+  event_date:str, complexity:enumeration('simple','standard','complex'), issues:strings, research_topics:strings,
   known_facts:{type:'array',items:schema({fact:str,source:enumeration('client','document','correction')})},
   possible_characterizations:strings, open_facts:{type:'array',items:factSchema},
   user_requests_finish:{type:'boolean'}, finish_quote:str, case_start_turn:{type:'integer'}, use_document:{type:'boolean'}
@@ -215,6 +216,7 @@ const ANSWER_SCHEMA = schema({
 // المرحلة الأولى: فهم القضية والاستيضاح
 
 const PLAN_PROMPT = `
+في event_date ضع تاريخ الواقعة الميلادي بصيغة YYYY-MM-DD إذا ثبت بوضوح، وإلا اتركه فارغا.
 أنت مساعد قانوني ذكي متخصص في مقابلة العملاء
 وفهم وقائع القضايا السعودية.
 
@@ -794,6 +796,9 @@ async function processCase(item, progress, signal) {
     known_facts:plan.known_facts, possible_characterizations:plan.possible_characterizations,
     complexity:plan.complexity, conditional:decision.conditional, unresolved:decision.unresolved,
     user_requests_finish:plan.user_requests_finish};
+  if (process.env.AARAF_AI_LOCAL_LIBRARY === 'on') {
+    analysisPlan.local_articles = retrieveArticles(analysisPlan.research_topics,plan.event_date);
+  }
   // Final research and legal analysis.
   progress(SEARCH_ON ? 'search' : 'analyze');
 
