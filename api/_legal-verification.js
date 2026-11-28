@@ -280,6 +280,37 @@ function createSourceReader(domains, fetchImpl = officialGet, parent) {
   return {read, prefetch, stop:() => controller.abort()};
 }
 
+// Preserve each local citation context when different statutes use the same number.
+function namedCitations(answer) {
+  const result = [];
+  const parts = String(answer).replace(/\*\*/g,'').split(/(?=الماد[ةه]|المادت[اي]ن|المواد)/u);
+  for (const part of parts) {
+    const clause = part.split(/[.؛،\n]/u)[0];
+    const name = clause.match(/\sمن\s+((?:نظام|لائحة|اللائحة التنفيذية لنظام)\s+[^()[\]:،؛.\n]{2,100})/u)?.[1];
+    if (name) for (const article of articleNumbers(clause)) result.push({article,law:normalize(name)});
+  }
+  return result;
+}
+
+// Qualify the affected sentence in place. A model's version label is never proof of currency.
+function qualifyClaims(answer, refs, findings) {
+  let text = answer;
+  const pending = new Map();
+  for (const [i,ref] of refs.entries()) {
+    if (!ref.decisive || (findings[i].status === 'matched' && !ref.version)) continue;
+    const key = ref.claim && answer.includes(ref.claim) ? ref.claim : '';
+    if (!pending.has(key)) pending.set(key,new Set());
+    pending.get(key).add([ref.law, ref.article && 'المادة ' + ref.article].filter(Boolean).join('، '));
+  }
+  for (const [claim,labels] of pending) {
+    const condition = 'يتوقف هذا الاستنتاج على التحقق من النص المنطبق وقت الواقعة' +
+      ([...labels].filter(Boolean).length ? ' (' + [...labels].filter(Boolean).join('؛ ') + ')' : '');
+    if (claim) text = text.replaceAll(claim, () => condition + '، وعلى هذا الافتراض: ' + claim);
+    else text = condition + '.\n\n' + text;
+  }
+  return text;
+}
+
 async function verifyLegalReferences({answer, references, sources, domains, fetchImpl = officialGet, signal:parent, reader}) {
   const start = performance.now();
   const signal = parent ? AbortSignal.any([parent, AbortSignal.timeout(DEADLINE_MS)]) : AbortSignal.timeout(DEADLINE_MS);
@@ -291,6 +322,8 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
   const raw = Array.isArray(references) ? references : [];
   const refs = raw.slice(0, MAX_REFERENCES).map(r => ({
     law:String(r?.law || '').slice(0,150), article:String(r?.article || '').slice(0,50),
+    claim:String(r?.claim_text || '').slice(0,2000), claimId:String(r?.claim_id || '').slice(0,64),
+    decisive:r?.decisive === true, version:String(r?.effective_version || '').slice(0,80),
     quote:String(r?.quote || '').slice(0,750), url:sourceURL(r?.url, domains)
   }));
   const targets = [...new Set(refs.map(r => r.url).filter(u => approved.has(u)))].slice(0, MAX_SOURCES);
@@ -308,15 +341,28 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
     } finally { signal.removeEventListener('abort', expired); }
   }
   docs.stop();
-  const findings = refs.map(({law, article, quote, url}) => {
-    if (!approved.has(url)) return {law, article, url:null, status:'missing_source'};
-    const text = texts.get(url);
-    return {law, article, url, status:text ? checkQuote(text, {law,article,quote}) : 'unavailable'};
+  const findings = refs.map(({law, article, quote, url, claimId, version}) => {
+    const approvedUrl = approved.has(url) ? url : null;
+    const text = texts.get(approvedUrl);
+    const status = !approvedUrl ? 'missing_source' : text ? checkQuote(text,{law,article,quote}) : 'unavailable';
+    return {law, article, url:approvedUrl, status, claim_id:claimId,
+      reference_id:[normalize(law),numberOf(article) || normalize(article),normalize(version) || 'unknown'].join('|'),
+      claimed_version:version || null, temporal_status:'unknown', applicability:'unassessed'};
   });
   const declared = new Set(refs.map(r => numberOf(r.article.replace(/^الماد[ةه]\s*/u,''))));
   const missingArticles = articleNumbers(answer).filter(n => !declared.has(n));
+  for (const cite of namedCitations(answer)) {
+    if (declared.has(cite.article) && !refs.some(r => {
+      const law = normalize(r.law);
+      return law && numberOf(r.article.replace(/^الماد[ةه]\s*/u,'')) === cite.article &&
+        (cite.law === law || cite.law.startsWith(law+' '));
+    })) {
+      const label = cite.article+' من '+cite.law;
+      if (!missingArticles.includes(label)) missingArticles.push(label);
+    }
+  }
   const matched = findings.filter(f => f.status === 'matched').length;
-  const needsReview = !refs.length || matched !== raw.length || missingArticles.length > 0;
+  const needsReview = !refs.length || matched !== raw.length || refs.some(r => r.decisive && r.version) || missingArticles.length > 0;
   let note = '';
   if (needsReview) {
     const pending = [...new Set([...findings.filter(f => f.status !== 'matched').map(f =>
@@ -331,7 +377,7 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
     const count = findings.filter(f => f.url === s.url && f.status === 'matched').length;
     return {...s, sourceType:count ? 'مطابقة نصية فقط (' + count + ')، ويُراجع السريان والانطباق' : 'مصدر بحث رسمي دون مطابقة نصية مكتملة'};
   });
-  return {findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
+  return {qualifiedAnswer:qualifyClaims(answer,refs,findings), findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
 }
 
 module.exports = {verifyLegalReferences, createSourceReader, sourceURL, _test:{normalize, publicIPv4, publicDocument, articleNumbers, checkQuote}};

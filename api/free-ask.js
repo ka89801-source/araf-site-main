@@ -209,7 +209,7 @@ const ANSWER_SCHEMA = schema({
   clarification:{anyOf:[factSchema,{type:'null'}]},
   answer: str,
   source_urls: strings,
-  legal_references: {type: 'array', items: schema({law:str, article:str, quote:str, url:str})}
+  legal_references: {type: 'array', items: schema({law:str, article:str, quote:str, url:str, claim_id:str, claim_text:str, decisive:{type:"boolean"}, effective_version:str})}
 });
 
 // المرحلة الأولى: فهم القضية والاستيضاح
@@ -246,6 +246,7 @@ label_only عندما يُطلب تقدير حقوق في واقعة شخصية 
 // المرحلة الثانية: الإجابة القانونية
 
 const ANSWER_PROMPT = `
+اربط كل نتيجة حاسمة بسندها: claim_id وclaim_text جملة النتيجة كما وردت حرفيا في answer، وdecisive لأصل الحق أو الميعاد أو مقداره. اذكر effective_version فقط عند إسناد النتيجة إلى نسخة زمنية محددة، وإلا فاتركه فارغا. افصل ثبوت النص عن سريانه وتطبيقه. لا تذكر رقما غير متحقق بصيغة الجزم.
 يمكن إرجاع kind=clarification لواقعة حاسمة جديدة كشفها البحث وحده. عندئذ اكتب سؤالا واحدا مع سبب أثره، وقدّم في answer تحليلا مشروطا احتياطيا إذا تعذر سؤال العميل. عند الإجابة اجعل clarification=null.
 صغ البحث بمصطلحات نظامية مجردة عن الهوية. لا ترسل للبحث أسماء أو أرقام أو عبارات من مستند خاص. ابحث عن النص والاستثناء والتعديل النافذ وقت الواقعة. ميز بين النظام واللائحة والإرشاد الإجرائي والاجتهاد. لا تكرر روابط المصادر داخل المتن.
 راجع خطة البحث على ضوء المستند والوقائع الأصلية وصححها عند الحاجة. إذا كانت الجاهزية مشروطة فحدد الواقعة الفاصلة وأثر كل احتمال في موضع النتيجة ولا تجزم بما يتوقف عليها.
@@ -894,7 +895,7 @@ async function processCase(item, progress, signal) {
     needsReview ? 'تحليل قانوني مع ملاحظات توثيقية' : 'تحليل المسألة القانونية';
   return {
     kind:'answer', type,
-    content:renderMarkdown([answer, checked.note].filter(Boolean).join('\n\n')),
+    content:renderMarkdown([checked.qualifiedAnswer, checked.note].filter(Boolean).join('\n\n')),
     sources:checked.sources,
     verification:{elapsedMs, matched, needsReview, missingArticles, findings}
   };

@@ -185,3 +185,21 @@ test('an open-page action alone cannot promote a guessed URL into final sources'
   const candidate={type:'web_search_call',status:'completed',action:{type:'open_page',url}};
   assert.deepEqual(handler._test.sourcesOf({output:[candidate]},[url]),[]);
 });
+
+test('identical article number from another law remains unattributed',async()=>{
+  const result = await verify({answer:'المادة ١٢٠ من نظام العمل. المادة 120 من نظام المعاملات المدنية.'});
+  assert.ok(result.missingArticles.some(label=>label.includes('العمل')));
+});
+test('unconfirmed decisive sentence is qualified in place while remaining report survives',async()=>{
+  const claim='يمكن تقدير المطالبة على هذا الأساس.';
+  const result=await verify({answer:'مقدمة. '+claim+' اجمع المستندات.',
+    references:[{...ref,claim_id:'one',claim_text:claim,decisive:true,quote:'عبارة غير واردة في النص الأصلي للنظام نهائيا'}]});
+  assert.match(result.qualifiedAnswer,/مقدمة. يتوقف هذا الاستنتاج/);
+  assert.ok(result.qualifiedAnswer.endsWith('اجمع المستندات.'));
+  assert.equal(result.findings[0].temporal_status,'unknown');
+});
+test('a matched text cannot establish applicability of a historical version',async()=>{
+  const result=await verify({answer:'تتغير النتيجة.',references:[{...ref,claim_text:'تتغير النتيجة.',decisive:true,effective_version:'1440'}]});
+  assert.equal(result.findings[0].status,'matched');
+  assert.ok(result.needsReview);assert.match(result.qualifiedAnswer,/وقت الواقعة/);
+});
