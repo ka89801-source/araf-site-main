@@ -1,0 +1,70 @@
+'use strict';
+// Decision gate for Aaraf. This is not a legal classifier or a source verifier.
+const IMPACT = {critical: 3, material: 2, minor: 1};
+const OPEN = new Set(['missing', 'conflict']);
+const BLOCKED = new Set(['unknown', 'declined']);
+const normalize = x => String(x ?? '').normalize('NFKC')
+  .replace(/[\u064b-\u065f\u0670ـ]/g, '').replace(/[أإآ]/g, 'ا')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+const declined = s => /^(?:لا اعرف|لا ادري|ما ?ادري|ما ?اعرف|غير معروف|ما عندي علم|لا اريد الاجابه|لا ارغب في الاجابه|افضل عدم الافصاح)$/.test(normalize(s).replace(/ة/g,'ه'));
+const clean = (s, n) => typeof s === 'string' ? s.trim().slice(0,n) : '';
+function questionFor(fact, history) {
+  const same = history.filter(t=>t.kind==='clarification' && normalize(t.topic)===normalize(fact.key));
+  // An explicit refusal or unknown closes this fact, not the whole intake.
+  // A later substantive answer supersedes an earlier refusal.
+  const recent = same.at(-1);
+  if (fact.state !== 'conflict' && recent && (recent.skipped || declined(recent.answer))) return null;
+  const asked = new Set(history.filter(t=>t.kind==='clarification').map(t=>normalize(t.question)));
+  // Allow a genuinely different question about an unresolved fact once.
+  // The planner must describe a new discriminating fact, not paraphrase.
+  if (same.length >= 2) return null;
+  for (const value of (same.length && fact.state !== 'conflict' ? [fact.alternative] : [fact.question, fact.alternative])) {
+    const question=clean(value,500);
+    if (!question || asked.has(normalize(question))) continue;
+    return {kind:'clarification', question, topic:clean(fact.key,120),
+      reason:clean(fact.reason,400),
+      choices:value===fact.question && Array.isArray(fact.choices)
+        ? [...new Set(fact.choices.map(c=>clean(c,120)).filter(Boolean))].slice(0,4):[]};
+  }
+  return null;
+}
+function decideCase(plan, item, {historyLimit=36}={}) {
+  const history=Array.isArray(item.history)?item.history:[];
+  const mayAsk=item.interactive===true && (item.totalTurns ?? history.length)<historyLimit;
+  if (!plan || typeof plan !== 'object') return {route:'repair_plan'};
+  if (plan.action==='conversation') return {route:'conversation'};
+  if (!['ask','answer'].includes(plan.action) || !Array.isArray(plan.open_facts)) return {route:'repair_plan'};
+  const keys = new Set();
+  for (const fact of plan.open_facts) {
+    const key = normalize(fact?.key);
+    if (!key || keys.has(key) || !Object.hasOwn(IMPACT,fact.impact) ||
+        !(OPEN.has(fact.state) || BLOCKED.has(fact.state))) return {route:'repair_plan'};
+    keys.add(key);
+  }
+  const facts=plan.open_facts.filter(f=>f && (OPEN.has(f.state)||BLOCKED.has(f.state)) && IMPACT[f.impact]>=2);
+  const pending=facts.filter(f=>OPEN.has(f.state)).sort((a,b)=>IMPACT[b.impact]-IMPACT[a.impact]);
+  // Only explicit user preference, as classified by planner, permits early finish.
+  if (mayAsk && !plan.user_requests_finish) {
+    for (const fact of pending) {
+      const clarification=questionFor(fact,history);
+      if (clarification) return {route:'ask',clarification};
+    }
+    if (plan.action==='ask' && !facts.length) return {route:'repair_plan'};
+    if (plan.factual_basis==='label_only' && !facts.length) return {route:'repair_plan'};
+    // An actionable fact with malformed question is a planner defect, not readiness.
+    for (const fact of pending) {
+      const previous=history.filter(t=>t.kind==='clarification' && normalize(t.topic)===normalize(fact.key));
+      const last = previous.at(-1);
+      if (!(last && (last.skipped || declined(last.answer)))) return {route:'repair_plan'};
+    }
+  }
+  const conditional=facts.length>0 || plan.action==='ask' || plan.factual_basis==='label_only';
+  return {route:'analyze',conditional,unresolved:facts.map(f=>({key:clean(f.key,120),impact:f.impact,state:f.state,issue:clean(f.issue,300)}))};
+}
+function researchProfile(plan) {
+  // Proposed A/B-test defaults, not measured performance or legal confidence.
+  if(plan.complexity==='complex') return {effort:'high',context:'high',maxToolCalls:9,maxOutputTokens:10000};
+  if(plan.complexity==='simple') return {effort:'low',context:'medium',maxToolCalls:5,maxOutputTokens:4500};
+  return {effort:'medium',context:'medium',maxToolCalls:7,maxOutputTokens:7500};
+}
+module.exports={decideCase,researchProfile};

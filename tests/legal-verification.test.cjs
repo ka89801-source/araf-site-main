@@ -106,7 +106,7 @@ async function integration(t, returned) {
   const link='https://www.uqn.gov.sa/search?private=1';
   t.mock.method(globalThis,'fetch',async(_url,options)=>{
     const req=JSON.parse(options.body); calls.push(req);
-    const parsed=calls.length===1 ? {action:'answer'} : {answer:output,source_urls:[link+'#other',link,'https://evil.example/'],
+    const parsed=calls.length===1 ? {action:'answer',open_facts:[]} : {answer:output,source_urls:[link+'#other',link,'https://evil.example/'],
       legal_references:[{...ref,url:link}]};
     return Response.json({status:'completed',output_text:JSON.stringify(parsed),output:returned ?
       [{type:'web_search_call',action:{sources:[{url:link,title:law}]}}]:[]});
@@ -156,7 +156,7 @@ test('streamed answer survives split UTF-8 packets and yields the same report co
   t.after(()=>{if(old===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=old;});
   let calls=0;
   t.mock.method(globalThis,'fetch',async(_url,options)=>{
-    if (++calls===1) return Response.json({status:'completed', output_text:'{"action":"answer"}'});
+    if (++calls===1) return Response.json({status:'completed', output_text:'{"action":"answer","open_facts":[]}'});
     assert.equal(JSON.parse(options.body).stream,true);
     const item={type:'web_search_call',status:'completed',action:{type:'search',sources:[]}};
     const completed={status:'completed',output:[item],output_text:JSON.stringify({answer:'يبقى التحليل متاحًا.',source_urls:[],legal_references:[]})};

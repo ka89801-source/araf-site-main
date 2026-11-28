@@ -39,7 +39,7 @@ for (const [name,body] of Object.entries({
 test('a short case answer reaches the planner with its question, without an echo',async t=>{
   const turn={kind:'clarification',question:'كم سنة عملت؟',answer:'عشر سنوات'};
   const {calls,result} = await run(t,{query:'مستحقاتي',turns:[turn],interactive:true},
-    [{action:'ask',question:'كيف انتهى العقد؟',topic:'ending',acknowledgment:'عشر سنوات',choices:[]}]);
+    [{action:'ask',open_facts:[{key:'ending',question:'كيف انتهى العقد؟',impact:'critical',state:'missing'}]}]);
   const input=JSON.parse(calls[0].input);
   assert.equal(input.latest,turn.answer); assert.equal(input.conversation[0].question,turn.question);
   assert.equal(result.kind,'clarification'); assert.equal(result.acknowledgment,undefined);
@@ -48,7 +48,7 @@ test('a short case answer reaches the planner with its question, without an echo
 test('a revised earlier fact is the current message and keeps the intervening history',async t=>{
   const turns=[{kind:'clarification',question:'كم سنة؟',answer:'اثنتان'},{kind:'clarification',question:'كيف انتهى العقد؟',answer:'بإشعار'}];
   const {calls}=await run(t,{query:'استقلت',turns,revision:'اثنتان',revisionIndex:0,interactive:true},
-    [{action:'ask',question:'من أرسل الإشعار؟',topic:'sender'}]);
+    [{action:'ask',open_facts:[{key:'sender',question:'من أرسل الإشعار؟',impact:'critical',state:'missing'}]}]);
   const input=JSON.parse(calls[0].input);
   assert.equal(input.latest,'اثنتان');assert.equal(input.revised_turn_index,0);assert.equal(input.conversation.length,2);
 });
