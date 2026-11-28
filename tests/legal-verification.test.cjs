@@ -203,3 +203,9 @@ test('a matched text cannot establish applicability of a historical version',asy
   assert.equal(result.findings[0].status,'matched');
   assert.ok(result.needsReview);assert.match(result.qualifiedAnswer,/وقت الواقعة/);
 });
+
+test('undeclared numbered basis is qualified on its own line',async()=>{
+  const checked=await verify({answer:'مقدمة.\n- المادة 121 تقرر أساس المطالبة.\nاجمع الفواتير.'});
+  assert.match(checked.qualifiedAnswer,/مقدمة\.\n- بشرط ثبوت/);
+  assert.ok(checked.qualifiedAnswer.endsWith('\nاجمع الفواتير.'));
+});

@@ -293,7 +293,7 @@ function namedCitations(answer) {
 }
 
 // Qualify the affected sentence in place. A model's version label is never proof of currency.
-function qualifyClaims(answer, refs, findings) {
+function qualifyClaims(answer, refs, findings, missingArticles) {
   let text = answer;
   const pending = new Map();
   for (const [i,ref] of refs.entries()) {
@@ -308,7 +308,15 @@ function qualifyClaims(answer, refs, findings) {
     if (claim) text = text.replaceAll(claim, () => condition + '، وعلى هذا الافتراض: ' + claim);
     else text = condition + '.\n\n' + text;
   }
-  return text;
+  if (!missingArticles.length) return text;
+  const missing = new Set(missingArticles);
+  return text.split('\n').map(line => {
+    if (line.includes('يتوقف هذا الاستنتاج على التحقق')) return line;
+    if (!articleNumbers(line).some(n=>missing.has(n)) &&
+        !namedCitations(line).some(c=>missing.has(c.article+' من '+c.law))) return line;
+    const marker = line.match(/^\s*(?:#{1,6} |[*-] |\d+[.)] )?/)?.[0] || '';
+    return marker + 'بشرط ثبوت الإحالة النظامية الآتية وانطباقها: ' + line.slice(marker.length);
+  }).join('\n');
 }
 
 async function verifyLegalReferences({answer, references, sources, domains, fetchImpl = officialGet, signal:parent, reader}) {
@@ -369,6 +377,7 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
       [f.law, f.article && 'المادة ' + f.article].filter(Boolean).join('، ')), ...missingArticles.map(n => 'المادة ' + n)].filter(Boolean))];
     note = 'ملاحظة توثيقية — ' + (!approved.size ? 'هذا تحليل أولي مشروط. لم يتوفر مصدر رسمي من البحث لفحص الأسانيد.' :
       !refs.length ? 'تعرض قائمة المصادر ما استُخدم في البحث. لم تُطابَق مادة بعينها مع نصها الأصلي.' :
+      matched === raw.length && !missingArticles.length ? 'طُوبق النص، ويحتاج سريان النسخة المشار إليها وقت الواقعة إلى مراجعة.' :
       'لم تكتمل المطابقة النصية لجميع الأسانيد.') +
       (pending.length ? ' الإحالات التي تحتاج إلى مراجعة: ' + pending.join('؛ ') + '.' : '') +
       ' راجع النص النافذ بتاريخ الواقعة قبل الاعتماد على النتيجة.';
@@ -377,7 +386,7 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
     const count = findings.filter(f => f.url === s.url && f.status === 'matched').length;
     return {...s, sourceType:count ? 'مطابقة نصية فقط (' + count + ')، ويُراجع السريان والانطباق' : 'مصدر بحث رسمي دون مطابقة نصية مكتملة'};
   });
-  return {qualifiedAnswer:qualifyClaims(answer,refs,findings), findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
+  return {qualifiedAnswer:qualifyClaims(answer,refs,findings,missingArticles), findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
 }
 
 module.exports = {verifyLegalReferences, createSourceReader, sourceURL, _test:{normalize, publicIPv4, publicDocument, articleNumbers, checkQuote}};
