@@ -32,3 +32,9 @@ test('a subsequent correction permits a question resolving a real conflict',()=>
 test('technical history ceiling does not imply factual readiness',()=>{
   assert.equal(decideCase(plan([fact('why','ما السبب؟')]),{history:[],interactive:true,totalTurns:36}).conditional,true);
 });
+
+test('a compound proposed question yields only its first question without unrelated options',()=>{
+  const res=decideCase(plan([fact('ending','كيف انتهت العلاقة؟ ومتى حدث ذلك؟',{choices:['أمس','اليوم']})]),item());
+  assert.equal(res.clarification.question,'كيف انتهت العلاقة؟');
+  assert.deepEqual(res.clarification.choices,[]);
+});

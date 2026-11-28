@@ -83,3 +83,10 @@ test('an independent followup starts new analysis without unrelated documents',a
   const input=JSON.parse(calls[1].input);
   assert.equal(input.query,'سؤال مستقل عن الإيجار');assert.equal(input.document,'');assert.deepEqual(input.conversation,[]);
 });
+
+test('research cannot ask for a fact already established from the document',async t=>{
+  const plan={...ready,known_facts:[{key:researchFact.key,fact:'يثبت المستند الإشعار',source:'document'}]};
+  const {result}=await run(t,{query:'اشرح الأثر',interactive:true},[plan,
+    {kind:'clarification',clarification:researchFact,answer:'يتوقف الأثر على تاريخ السريان.'}]);
+  assert.equal(result.kind,'answer');
+});

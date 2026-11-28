@@ -33,11 +33,15 @@ function questionFor(fact, history) {
   // The planner must describe a new discriminating fact, not paraphrase.
   if (same.length >= 2 && fact.state !== 'conflict') return null;
   for (const value of (same.length && fact.state !== 'conflict' ? [fact.alternative] : [fact.question, fact.alternative])) {
-    const question=clean(value,500);
+    const proposed = clean(value,500);
+    // The report model may append a second question. Leave it to the next turn.
+    const end = proposed.search(/[؟?]/u);
+    const question = end >= 0 ? proposed.slice(0,end+1) : proposed;
+    const compound = end >= 0 && Boolean(proposed.slice(end+1).trim());
     if (!question || [...asked].some(prior=>similarQuestion(question,prior))) continue;
     return {kind:'clarification', question, topic:clean(fact.key,120),
       reason:clean(fact.reason,400),
-      choices:value===fact.question && Array.isArray(fact.choices)
+      choices:!compound && value===fact.question && Array.isArray(fact.choices)
         ? [...new Set(fact.choices.map(c=>clean(c,120)).filter(Boolean))].slice(0,4):[]};
   }
   return null;

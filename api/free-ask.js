@@ -200,7 +200,7 @@ const PLAN_SCHEMA = schema({
   action:enumeration('conversation','ask','answer'), reply:str,
   factual_basis:enumeration('not_material','described','label_only'),
   event_date:str, complexity:enumeration('simple','standard','complex'), issues:strings, research_topics:strings,
-  known_facts:{type:'array',items:schema({fact:str,source:enumeration('client','document','correction')})},
+  known_facts:{type:'array',items:schema({key:str,fact:str,source:enumeration('client','document','correction')})},
   possible_characterizations:strings, open_facts:{type:'array',items:factSchema},
   user_requests_finish:{type:'boolean'}, finish_quote:str, case_start_turn:{type:'integer'}, use_document:{type:'boolean'}
 });
@@ -248,6 +248,7 @@ label_only عندما يُطلب تقدير حقوق في واقعة شخصية 
 // المرحلة الثانية: الإجابة القانونية
 
 const ANSWER_PROMPT = `
+ضع رقم المادة الأساسي وحده في article مع «مكرر» إن كان من الترقيم الرسمي. عيّن الفقرة المؤثرة في نص التحليل واختر مقتطفها. قدّم الأسانيد الحاسمة أولا، وتجنّب إدراج المادة ذاتها مرارا لنفس الادعاء.
 اربط كل نتيجة حاسمة بسندها: claim_id وclaim_text جملة النتيجة كما وردت حرفيا في answer، وdecisive لأصل الحق أو الميعاد أو مقداره. اذكر effective_version فقط عند إسناد النتيجة إلى نسخة زمنية محددة، وإلا فاتركه فارغا. افصل ثبوت النص عن سريانه وتطبيقه. لا تذكر رقما غير متحقق بصيغة الجزم.
 يمكن إرجاع kind=clarification لواقعة حاسمة جديدة كشفها البحث وحده. عندئذ اكتب سؤالا واحدا مع سبب أثره، وقدّم في answer تحليلا مشروطا احتياطيا إذا تعذر سؤال العميل. عند الإجابة اجعل clarification=null.
 صغ البحث بمصطلحات نظامية مجردة عن الهوية. لا ترسل للبحث أسماء أو أرقام أو عبارات من مستند خاص. ابحث عن النص والاستثناء والتعديل النافذ وقت الواقعة. ميز بين النظام واللائحة والإرشاد الإجرائي والاجتهاد. لا تكرر روابط المصادر داخل المتن.
@@ -736,7 +737,8 @@ function publicTopics(topics) {
 
 function lateQuestion(fact,plan,item) {
   if (!fact || fact.impact !== 'critical' || fact.state !== 'missing' || plan.user_requests_finish) return null;
-  if (plan.open_facts.some(f => norm(f.key) === norm(fact.key)) ||
+  if (plan.known_facts?.some(f => norm(f.key) === norm(fact.key)) ||
+      plan.open_facts.some(f => norm(f.key) === norm(fact.key)) ||
       item.history.some(t => t.kind === 'clarification' && (norm(t.topic) === norm(fact.key) || similarQuestion(t.question,fact.question)))) return null;
   const choice = decideCase({...plan,action:'ask',open_facts:[fact]},item);
   return choice.route === 'ask' ? choice.clarification : null;
