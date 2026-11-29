@@ -6,17 +6,23 @@ const BLOCKED = new Set(['unknown', 'declined']);
 const normalize = x => String(x ?? '').normalize('NFKC')
   .replace(/[\u064b-\u065f\u0670ـ]/g, '').replace(/[أإآ]/g, 'ا')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
-const declined = s => /^(?:لا اعرف|لا ادري|لا اعلم|مدري|ما اتذكر|لا اتذكر|ما ?ادري|ما ?اعرف|غير معروف|ما عندي علم|ارفض الافصاح|لا ارغب بالافصاح|لا اريد الافصاح|لا اريد الاجابه|لا ارغب في الاجابه|افضل عدم الافصاح)$/.test(normalize(s).replace(/ة/g,'ه'));
+function closedState(answer) {
+  const text = normalize(answer).replace(/ة/g,'ه');
+  if (/^(?:ارفض الافصاح|لا ارغب بالافصاح|لا اريد الافصاح|لا اريد الاجابه|لا ارغب في الاجابه|افضل عدم الافصاح)$/.test(text)) return 'declined';
+  if (/^(?:لا اعرف|لا ادري|لا اعلم|مدري|ما اتذكر|لا اتذكر|ما ?ادري|ما ?اعرف|غير معروف|ما عندي علم)$/.test(text)) return 'unknown';
+  return null;
+}
+const declined = answer => Boolean(closedState(answer));
 const clean = (s, n) => typeof s === 'string' ? s.trim().slice(0,n) : '';
 // Conservative near-duplicate check. Semantic fact identity otherwise comes from the planner.
 function similarQuestion(first,second) {
   const a=normalize(first), b=normalize(second);
   if (!a || !b) return false;
   if (a === b) return true;
-  const tokens = value => new Set(value.split(' ').filter(w=>!['هل','يمكن','يمكنك','توضيح','لي','ان','ما','هو','هي','فضلا'].includes(w)));
+  const tokens = value => value.split(' ').filter(w=>!['هل','يمكن','يمكنك','توضيح','لي','ان','ما','هو','هي','فضلا'].includes(w));
   const x=tokens(a), y=tokens(b);
-  const common=[...x].filter(word=>y.has(word)).length;
-  return common >= 3 && common/Math.max(x.size,y.size) >= .8;
+  // A single changed content word can change who acted, when, or what was signed.
+  return x.length >= 2 && x.length === y.length && x.every((word,i)=>word === y[i]);
 }
 function sameFact(turn,fact) {
   return turn.kind === 'clarification' && (normalize(turn.topic) === normalize(fact.key) ||
@@ -59,7 +65,17 @@ function decideCase(plan, item, {historyLimit=36}={}) {
         !(OPEN.has(fact.state) || BLOCKED.has(fact.state))) return {route:'repair_plan'};
     keys.add(key);
   }
-  const facts=plan.open_facts.filter(f=>f && (OPEN.has(f.state)||BLOCKED.has(f.state)) && IMPACT[f.impact]>=2);
+  const knownFacts = plan.known_facts ?? [];
+  if (!Array.isArray(knownFacts) || knownFacts.some(f => !clean(f?.key,120) || !clean(f?.fact,500))) return {route:'repair_plan'};
+  const known = new Set(knownFacts.map(f => normalize(f.key)));
+  const facts = [];
+  for (const fact of plan.open_facts) {
+    if (IMPACT[fact.impact] < IMPACT.material || (known.has(normalize(fact.key)) && fact.state !== 'conflict')) continue;
+    const latest = history.findLast(turn => sameFact(turn,fact));
+    const state = fact.state === 'missing' && latest &&
+      (closedState(latest.answer) || (latest.skipped && 'unknown'));
+    facts.push(state ? {...fact,state} : fact);
+  }
   const pending=facts.filter(f=>OPEN.has(f.state)).sort((a,b)=>IMPACT[b.impact]-IMPACT[a.impact]);
   // Only explicit user preference, as classified by planner, permits early finish.
   if (mayAsk && !plan.user_requests_finish) {
@@ -67,7 +83,7 @@ function decideCase(plan, item, {historyLimit=36}={}) {
       const clarification=questionFor(fact,history);
       if (clarification) return {route:'ask',clarification};
     }
-    if (plan.action==='ask' && !facts.length) return {route:'repair_plan'};
+    if (plan.action==='ask' && !plan.open_facts.length) return {route:'repair_plan'};
     if (plan.factual_basis==='label_only' && !facts.length) return {route:'repair_plan'};
     // An actionable fact with malformed question is a planner defect, not readiness.
     for (const fact of pending) {
@@ -76,7 +92,7 @@ function decideCase(plan, item, {historyLimit=36}={}) {
       if (!(last && (last.skipped || declined(last.answer)))) return {route:'repair_plan'};
     }
   }
-  const conditional=facts.length>0 || plan.action==='ask' || plan.factual_basis==='label_only';
+  const conditional=facts.length>0 || (plan.action==='ask' && !plan.open_facts.length) || plan.factual_basis==='label_only';
   return {route:'analyze',conditional,unresolved:facts.map(f=>({key:clean(f.key,120),impact:f.impact,state:f.state,issue:clean(f.issue,300)}))};
 }
 function researchProfile(plan) {

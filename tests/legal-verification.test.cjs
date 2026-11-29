@@ -209,3 +209,23 @@ test('undeclared numbered basis is qualified on its own line',async()=>{
   assert.match(checked.qualifiedAnswer,/مقدمة\.\n- بشرط ثبوت/);
   assert.ok(checked.qualifiedAnswer.endsWith('\nاجمع الفواتير.'));
 });
+
+test('parenthesized repeated article headings remain distinct from their original',()=>{
+  const text=[law,'المادة (120):','عبارة مستقلة للمادة الأصلية عند المقارنة بالمادة المضافة',
+    'المادة (١٢٠) مكرر:',quote].join('\n');
+  assert.equal(_test.checkQuote(text,{...ref,article:'١٢٠ مكرر'}),'matched');
+  assert.equal(_test.checkQuote(text,ref),'excerpt_only');
+});
+test('an ordinal ending in an unfinished hundreds phrase is not a valid heading',()=>{
+  const text=[law,'المادة الأولى بعد:',quote].join('\n');
+  assert.equal(_test.checkQuote(text,{...ref,article:'1'}),'excerpt_only');
+});
+
+test('a decisive ninth reference is qualified even when it cites a previously matched number',async()=>{
+  const claim='تتحدد النتيجة في هذه الفقرة وحدها.';
+  const ninth={...ref,claim_text:claim,decisive:true,quote:'اقتباس مختلف لم يفحص'};
+  const result=await verify({references:[...Array(8).fill(ref),ninth],answer:'مقدمة.\n'+claim});
+  assert.equal(result.findings.length,8);
+  assert.equal(result.matched,8);
+  assert.match(result.qualifiedAnswer,/مقدمة\.\nيتوقف هذا الاستنتاج/);
+});

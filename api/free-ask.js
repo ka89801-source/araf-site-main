@@ -499,14 +499,6 @@ async function responseAPI(params, signal, onSearch, metrics) {
         );
       }
 
-      if (response.status === 429) {
-        throw new ApiError(
-          503,
-          'busy',
-          'الخدمة مشغولة حاليًا، أعد المحاولة.'
-        );
-      }
-
       if (
         response.status === 402 ||
         /quota|billing|credits/i.test(code)
@@ -518,6 +510,14 @@ async function responseAPI(params, signal, onSearch, metrics) {
         );
       }
 
+      if (response.status === 429) {
+        throw new ApiError(
+          503,
+          'busy',
+          'الخدمة مشغولة حاليًا، أعد المحاولة.'
+        );
+      }
+
       throw new ApiError(
         502,
         'provider',
@@ -525,7 +525,10 @@ async function responseAPI(params, signal, onSearch, metrics) {
       );
     }
 
-    if (data?.status === 'failed' || data?.output?.some(message =>
+    if (data?.status === 'failed') {
+      throw new ApiError(502,'provider','تعذر استكمال الإجابة من النموذج.');
+    }
+    if (data?.output?.some(message =>
       message.content?.some?.(part => part.type === 'refusal'))) {
       throw new ApiError(502,'provider_refused','تعذر إعداد رد لهذا الطلب. يمكنك تعديل رسالتك.');
     }

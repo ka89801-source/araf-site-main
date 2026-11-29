@@ -244,8 +244,13 @@ function checkQuote(text, ref) {
     if (/^(?:ال)?ماد[ةه]\s/u.test(line)) {
       close();
       const heading = line.match(/^(?:ال)?ماد[ةه]\s+(?:رقم\s*)?[(（\[]?([^:：)\]）\n]{1,65}?)(?:[)\]）]\s*[:：]?|[:：]|$)\s*(.*)$/u);
-      current = heading && !/^مكرر/u.test(heading[2]) ? numberOf(heading[1]) : null;
-      if (current === article && heading[2]) parts.push(heading[2]);
+      current = heading ? numberOf(heading[1]) : null;
+      if (heading) {
+        const tail = heading[2];
+        const repeated = /^مكرر(?:اً|ًا|ا|ة)?(?=\s|[:：]|$)[\s:：]*/u.exec(tail);
+        if (current && repeated) current += ' مكرر';
+        if (current === article) parts.push(repeated ? tail.slice(repeated[0].length) : tail);
+      }
     } else if (current === article) parts.push(line);
   }
   close();
@@ -297,7 +302,7 @@ function qualifyClaims(answer, refs, findings, missingArticles) {
   let text = answer;
   const pending = new Map();
   for (const [i,ref] of refs.entries()) {
-    if (!ref.decisive || (findings[i].status === 'matched' && !ref.version)) continue;
+    if (!ref.decisive || (findings[i]?.status === 'matched' && !ref.version)) continue;
     const key = ref.claim && answer.includes(ref.claim) ? ref.claim : '';
     if (!pending.has(key)) pending.set(key,new Set());
     pending.get(key).add([ref.law, ref.article && 'المادة ' + ref.article].filter(Boolean).join('، '));
@@ -328,12 +333,13 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
     if (url) approved.set(url, {...source, url});
   }
   const raw = Array.isArray(references) ? references : [];
-  const refs = raw.slice(0, MAX_REFERENCES).map(r => ({
+  const claims = raw.map(r => ({
     law:String(r?.law || '').slice(0,150), article:String(r?.article || '').slice(0,50),
     claim:String(r?.claim_text || '').slice(0,2000), claimId:String(r?.claim_id || '').slice(0,64),
     decisive:r?.decisive === true, version:String(r?.effective_version || '').slice(0,80),
     quote:String(r?.quote || '').slice(0,750), url:sourceURL(r?.url, domains)
   }));
+  const refs = claims.slice(0, MAX_REFERENCES);
   const targets = [...new Set(refs.map(r => r.url).filter(u => approved.has(u)))].slice(0, MAX_SOURCES);
   const docs = reader || createSourceReader(domains, fetchImpl, parent);
   const texts = new Map();
@@ -386,7 +392,7 @@ async function verifyLegalReferences({answer, references, sources, domains, fetc
     const count = findings.filter(f => f.url === s.url && f.status === 'matched').length;
     return {...s, sourceType:count ? 'مطابقة نصية فقط (' + count + ')، ويُراجع السريان والانطباق' : 'مصدر بحث رسمي دون مطابقة نصية مكتملة'};
   });
-  return {qualifiedAnswer:qualifyClaims(answer,refs,findings,missingArticles), findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
+  return {qualifiedAnswer:qualifyClaims(answer,claims,findings,missingArticles), findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
 }
 
 module.exports = {verifyLegalReferences, createSourceReader, sourceURL, _test:{normalize, publicIPv4, publicDocument, articleNumbers, checkQuote}};

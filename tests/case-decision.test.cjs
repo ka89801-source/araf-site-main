@@ -38,3 +38,33 @@ test('a compound proposed question yields only its first question without unrela
   assert.equal(res.clarification.question,'كيف انتهت العلاقة؟');
   assert.deepEqual(res.clarification.choices,[]);
 });
+
+test('unknown sender does not preclude asking who received the same notice',()=>{
+  const first='من الطرف الذي أرسل إشعار إنهاء عقد العمل؟';
+  const second='من الطرف الذي تسلم إشعار إنهاء عقد العمل؟';
+  const res=decideCase(plan([fact('recipient',second)]),item([history('sender',first,'لا أعرف')]));
+  assert.equal(res.clarification?.question,second);
+});
+test('intake skips a settled documentary fact but can reconcile a real conflict',()=>{
+  const established={known_facts:[{key:'notice',source:'document',fact:'وصل الإشعار'}]};
+  const ask=fact('notice','هل وصلك الإشعار؟');
+  const res=decideCase(plan([ask,fact('amount','كم المبلغ؟')],established),item());
+  assert.equal(res.clarification?.topic,'amount');
+  assert.equal(decideCase(plan([{...ask,state:'conflict'}],established),item()).route,'ask');
+});
+test('the research handoff preserves the reason why an unanswered fact is closed',()=>{
+  const data=plan([fact('date','متى؟')]);
+  for(const [answer,state] of [['ما أدري','unknown'],['لا أريد الإفصاح','declined']]){
+    const result=decideCase(data,item([history('date','متى؟',answer)]));
+    assert.equal(result.unresolved[0].state,state);
+  }
+});
+
+test('a stale ask decision containing only settled or minor facts does not waste a repair turn',()=>{
+  const p=plan([fact('salary','كم راتبك؟'),fact('city','ما المدينة؟',{impact:'minor'})],
+    {action:'ask',known_facts:[{key:'salary',fact:'الأجر مذكور في العقد',source:'document'}]});
+  assert.deepEqual(decideCase(p,item()),{route:'analyze',conditional:false,unresolved:[]});
+});
+test('invalid known facts request a bounded planning repair instead of crashing',()=>{
+  for(const known_facts of [{},[null]]) assert.equal(decideCase(plan([],{known_facts}),item()).route,'repair_plan');
+});

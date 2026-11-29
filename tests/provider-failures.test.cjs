@@ -34,3 +34,17 @@ test('loss of the response connection cancels ongoing calls and logs no consulta
   const r=await invoke(t,opts=>new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true})),'سر اختبار الإلغاء',true);
   assert.equal(r.result,undefined);assert.equal(r.metrics.outcome,'cancelled');assert.equal(r.count,1);
 });
+
+test('distinguishes exhausted credit from temporary provider throttling',async t=>{
+  for (const [code,expected] of [['insufficient_quota','quota'],['rate_limit_exceeded','busy']]) {
+    await t.test(code,async t=>{
+      const r=await invoke(t,async()=>Response.json({error:{code}},{status:429}),'سؤال اختبار الرصيد');
+      assert.equal(r.result.code,expected);
+    });
+  }
+});
+
+test('failed provider execution is distinct from a content refusal',async t=>{
+  const r=await invoke(t,async()=>Response.json({status:'failed',error:{code:'server_error'}}),'سؤال اختبار التعطل');
+  assert.equal(r.result.code,'provider');assert.equal(r.count,1);
+});
