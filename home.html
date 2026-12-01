@@ -2541,6 +2541,7 @@ appearance:none;
   }
 }  
   </style>
+<script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
 </head>
 <body>
@@ -3651,22 +3652,22 @@ let homeSelectedServicePrice = '';
 const HOME_SERVICE_TRACKING = {
   'استشارة قانونية': {
     id: 'legal_consultation',
-    value: 100
+    value: aarafServicePrices['استشارة قانونية']
   },
 
   'مراجعة عقد': {
     id: 'contract_review',
-    value: 150
+    value: aarafServicePrices['مراجعة عقد']
   },
 
   'إعداد مذكرة قانونية': {
     id: 'legal_memo',
-    value: 300
+    value: aarafServicePrices['إعداد مذكرة قانونية']
   },
 
   'صياغة عقد': {
     id: 'contract_drafting',
-    value: 450
+    value: aarafServicePrices['صياغة عقد']
   }
 };
 
@@ -3869,27 +3870,9 @@ document.getElementById(
 
     const response =
       await AarafIntake.submit('/api/create-service-request', {
-
-            customer_name:name,
-
-            customer_phone:phone,
-
-            service_type:
-              homeSelectedServiceName,
-
-            service_name:
-              homeSelectedServiceName,
-
-            details:details,
-
-            attachments:
-              Array.from(files || [])
-                .map(function(file){
-                  return file.name;
-                }, files, submitBtn)
-
-        }
-      );
+        customer_name:name, customer_phone:phone, service_type:homeSelectedServiceName,
+        service_name:homeSelectedServiceName, details:details
+      }, files, submitBtn);
 
 
     const data =

@@ -1771,6 +1771,7 @@ textarea{
 
 </style>
 
+<script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
 </head>
 
@@ -3391,31 +3392,9 @@ document.getElementById(
 
       const response =
         await AarafIntake.submit('/api/create-service-request', {
-
-              customer_name:
-                name,
-
-              customer_phone:
-                phone,
-
-              service_type:
-                selectedServiceType,
-
-              service_name:
-                selectedServiceName,
-
-              details:
-                details,
-
-              attachments:
-                Array.from(
-                  files || []
-                ).map(
-                  file => file.name
-                , files, submitButton)
-
-          }
-        );
+        customer_name:name, customer_phone:phone, service_type:selectedServiceType,
+        service_name:selectedServiceName, details:details
+      }, files, submitButton);
 
 
       const data =
@@ -3437,19 +3416,6 @@ document.getElementById(
 
       pushTrackingEvent(
         'service_request_submitted', data.request.id);
-
-
-      try{
-
-        localStorage.setItem(
-          'araf_user',
-          JSON.stringify({
-            full_name:name,
-            phone:phone
-          })
-        );
-
-      }catch(error){}
 
 
       document.getElementById(

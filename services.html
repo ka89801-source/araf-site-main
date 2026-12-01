@@ -1251,6 +1251,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     .wl-reveal{opacity:1;transform:none}
   }
 </style>
+<script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
 </head>
 <body>
@@ -1802,57 +1803,57 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   var SERVICE_TRACKING = {
   'استشارة قانونية': {
     id: 'legal_consultation',
-    value: 100
+    value: aarafServicePrices['استشارة قانونية']
   },
 
   'طلب دراسة قضية': {
     id: 'case_study',
-    value: 400
+    value: aarafServicePrices['طلب دراسة قضية']
   },
 
   'مراجعة عقد': {
     id: 'contract_review',
-    value: 150
+    value: aarafServicePrices['مراجعة عقد']
   },
 
   'صياغة عقد': {
     id: 'contract_drafting',
-    value: 450
+    value: aarafServicePrices['صياغة عقد']
   },
 
   'خدمات ناجز': {
     id: 'najiz_services',
-    value: 200
+    value: aarafServicePrices['خدمات ناجز']
   },
 
   'إعداد مذكرة قانونية': {
     id: 'legal_memo',
-    value: 300
+    value: aarafServicePrices['إعداد مذكرة قانونية']
   },
 
   'صياغة خطاب رسمي': {
     id: 'official_letter',
-    value: 150
+    value: aarafServicePrices['صياغة خطاب رسمي']
   },
 
   'الاعتراض على مخالفة حكومية': {
     id: 'government_violation_objection',
-    value: 250
+    value: aarafServicePrices['الاعتراض على مخالفة حكومية']
   },
 
   'تجهيز صحيفة دعوى': {
     id: 'statement_of_claim',
-    value: 350
+    value: aarafServicePrices['تجهيز صحيفة دعوى']
   },
 
   'حضور جلسة قضائية نيابة عن العميل': {
     id: 'hearing_attendance',
-    value: 300
+    value: aarafServicePrices['حضور جلسة قضائية نيابة عن العميل']
   },
 
   'تقديم طلب تنفيذ عبر ناجز': {
     id: 'execution_request',
-    value: 300
+    value: aarafServicePrices['تقديم طلب تنفيذ عبر ناجز']
   }
 };
 
@@ -1967,13 +1968,9 @@ document.body.style.overflow = 'hidden';
 
     try{
       var res = await AarafIntake.submit('/api/create-service-request', {
-          customer_name: name,
-          customer_phone: phone,
-          service_type: selectedServiceName,
-          service_name: selectedServiceName,
-          details: details,
-          attachments: Array.from(files || []).map(function(file){ return file.name; }, files, submitBtn)
-      });
+        customer_name:name, customer_phone:phone, service_type:selectedServiceName,
+        service_name:selectedServiceName, details:details
+      }, files, submitBtn);
 
       var data = await res.json();
 

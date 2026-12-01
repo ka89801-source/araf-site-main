@@ -1,4 +1,5 @@
-{
+'use strict';
+const aarafServicePrices = Object.freeze({
   "استشارة قانونية": 200,
   "طلب دراسة قضية": 400,
   "مراجعة عقد": 300,
@@ -20,4 +21,5 @@
   "مطالبة بأضرار مركبة": 4000,
   "طلب قضية غير موجودة": 0,
   "طلب خدمة غير موجودة": 0
-}
+});
+if (typeof module !== 'undefined' && module.exports) module.exports=aarafServicePrices;
