@@ -33,14 +33,17 @@ window.AarafIntake=(()=>{
     });
     if(response.ok){
       const data=await response.clone().json();
-      if(data.success && data.request?.id)forget(key);
+      if(data.success && data.request?.id){
+        write('aaraf.conversion.'+data.request.id,token);
+        forget(key);
+      }
     }
     return response;
   }
   function track(receipt,event){
     const key='aaraf.event.'+event.event+'.'+receipt;
     if(read(key))return;
-    (window.dataLayer ||= []).push({...event,event_id:'request-'+receipt});
+    (window.dataLayer ||= []).push({...event,event_id:'request-'+(read('aaraf.conversion.'+receipt)||crypto.randomUUID())});
     write(key,'1');
   }
   return {submit,track};

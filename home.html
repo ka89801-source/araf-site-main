@@ -3585,7 +3585,7 @@ window.addEventListener('pageshow', function(){
     const ARAF_SUPABASE_URL = 'https://yuoforvbxpwislmdrvvb.supabase.co';
 const ARAF_SUPABASE_KEY = 'sb_publishable_tyyiEKXaSDaUKN_HCLkBGg_vZTYMwki';
 
-const arafSupabase = window.supabase.createClient(
+const arafSupabase = window.supabase?.createClient(
   ARAF_SUPABASE_URL,
   ARAF_SUPABASE_KEY
 );
@@ -3935,7 +3935,12 @@ async function submitComment(){
 
   message.textContent = 'جاري الإرسال...';
 
-  const { error } = await arafSupabase
+  const button=document.querySelector('.wl-comment-submit');
+  if(button.disabled)return;
+  button.disabled=true;
+  try {
+    if(!arafSupabase)throw Error();
+    const { error } = await arafSupabase
     .from('customer_comments')
     .insert([
       {
@@ -3945,11 +3950,11 @@ async function submitComment(){
       }
     ]);
 
-  if(error){
-    console.error('Comment error:', error);
+    if(error)throw Error();
+  }catch{
     message.textContent = 'تعذر إرسال التعليق، حاول مرة أخرى.';
     return;
-  }
+  }finally{button.disabled=false;}
 
   nameInput.value = '';
   textInput.value = '';
@@ -3962,7 +3967,7 @@ async function loadComments(){
 
   const track = document.getElementById('commentsTrack');
 
-  if(!track) return;
+  if(!track || !arafSupabase) return;
 
   const { data, error } = await arafSupabase
     .from('customer_comments')
@@ -3972,7 +3977,7 @@ async function loadComments(){
     .limit(20);
 
   if(error){
-    console.error('Load comments error:', error);
+    console.warn('aaraf.comments.unavailable');
     return;
   }
 
