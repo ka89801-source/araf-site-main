@@ -1,0 +1,47 @@
+'use strict';
+window.AarafIntake=(()=>{
+  const memory=new Map();
+  function read(key){try{return sessionStorage.getItem(key)||memory.get(key);}catch{return memory.get(key);}}
+  function write(key,value){memory.set(key,value);try{sessionStorage.setItem(key,value);}catch{}}
+  function forget(key){memory.delete(key);try{sessionStorage.removeItem(key);}catch{}}
+  function encode(bytes){
+    let binary='';
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(binary);
+  }
+  async function submit(endpoint,fields,selection,button){
+    const files=Array.from(selection||[]);
+    if(files.length>3 || files.some(f=>!f.size || !/\.(?:pdf|docx|png|jpe?g)$/i.test(f.name)) ||
+       files.reduce((n,f)=>n+f.size,0)>2*1024*1024)throw Error('يُقبل حتى ثلاثة ملفات PDF أو DOCX أو JPG أو PNG، بإجمالي ٢ ميغابايت.');
+    const payload={...fields};
+    if(files.length)button.textContent='جارٍ تجهيز المرفقات…';
+    if(endpoint==='/api/create-service-request')payload.attachments=await Promise.all(files.map(async f=>
+      ({name:f.name,data:encode(new Uint8Array(await f.arrayBuffer()))})));
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([endpoint,payload])));
+    const key='aaraf.pending.'+encode(new Uint8Array(digest));
+    const token=read(key)||crypto.randomUUID();
+    write(key,token);
+    const response=await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open('POST',endpoint);xhr.timeout=55000;xhr.setRequestHeader('Content-Type','application/json');
+      xhr.upload.onprogress=e=>{
+        if(files.length && e.lengthComputable)button.textContent=e.loaded===e.total?'جارٍ فحص المرفقات وحفظ الطلب…':'رفع المرفقات '+Math.floor(e.loaded*100/e.total)+'٪';
+      };
+      xhr.onerror=xhr.onabort=xhr.ontimeout=()=>reject(Error('تعذر تأكيد الاستلام. أعد الإرسال بنفس البيانات.'));
+      xhr.onload=()=>resolve(new Response(xhr.responseText,{status:xhr.status}));
+      xhr.send(JSON.stringify({...payload,submission_id:token}));
+    });
+    if(response.ok){
+      const data=await response.clone().json();
+      if(data.success && data.request?.id)forget(key);
+    }
+    return response;
+  }
+  function track(receipt,event){
+    const key='aaraf.event.'+event.event+'.'+receipt;
+    if(read(key))return;
+    (window.dataLayer ||= []).push({...event,event_id:'request-'+receipt});
+    write(key,'1');
+  }
+  return {submit,track};
+})();

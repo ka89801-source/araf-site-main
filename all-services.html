@@ -1771,6 +1771,7 @@ textarea{
 
 </style>
 
+<script src="intake-client.js"></script>
 </head>
 
 
@@ -2252,11 +2253,11 @@ textarea{
           <div class="order-field full">
 
             <label for="attachments">
-              مرفقات (اختياري)
+              مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت
             </label>
 
             <input
-              type="file"
+              accept=".pdf,.docx,.jpg,.jpeg,.png" type="file"
               id="attachments"
               multiple
             >
@@ -3221,13 +3222,13 @@ function closeSuccess(){
    تتبع الأحداث
 ================================================== */
 
-function pushTrackingEvent(eventName){
+function pushTrackingEvent(eventName, receipt){
 
   window.dataLayer =
     window.dataLayer || [];
 
 
-  window.dataLayer.push({
+  const event = {
 
     event:eventName,
 
@@ -3247,7 +3248,9 @@ function pushTrackingEvent(eventName){
 
     currency:'SAR'
 
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 
 }
 
@@ -3376,6 +3379,8 @@ document.getElementById(
     }
 
 
+    if (submitButton.disabled) return;
+
     submitButton.disabled = true;
 
     submitButton.textContent =
@@ -3385,18 +3390,7 @@ document.getElementById(
     try{
 
       const response =
-        await fetch(
-          '/api/create-service-request',
-          {
-
-            method:'POST',
-
-            headers:{
-              'Content-Type':
-                'application/json'
-            },
-
-            body:JSON.stringify({
+        await AarafIntake.submit('/api/create-service-request', {
 
               customer_name:
                 name,
@@ -3418,9 +3412,7 @@ document.getElementById(
                   files || []
                 ).map(
                   file => file.name
-                )
-
-            })
+                , files, submitButton)
 
           }
         );
@@ -3444,8 +3436,7 @@ document.getElementById(
 
 
       pushTrackingEvent(
-        'service_request_submitted'
-      );
+        'service_request_submitted', data.request.id);
 
 
       try{

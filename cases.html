@@ -1151,6 +1151,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     .wl-reveal{opacity:1;transform:none}
   }
 </style>
+<script src="intake-client.js"></script>
 </head>
 <body>
  <!-- Google Tag Manager (noscript) -->
@@ -1507,7 +1508,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 };
 
 
-function pushCaseTrackingEvent(eventName, serviceName) {
+function pushCaseTrackingEvent(eventName, serviceName, receipt) {
 
   var service = CASE_TRACKING[serviceName];
 
@@ -1517,13 +1518,15 @@ function pushCaseTrackingEvent(eventName, serviceName) {
 
   window.dataLayer = window.dataLayer || [];
 
-  window.dataLayer.push({
+  const event = {
     event: eventName,
     service_id: service.id,
     service_name: serviceName,
     service_value: service.value,
     currency: 'SAR'
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 }
 
   var caseServices = [
@@ -1655,23 +1658,20 @@ document.body.style.overflow = 'hidden';
       return;
     }
 
+    if (btn.disabled) return;
     btn.disabled = true;
     btn.textContent = 'جارٍ إرسال الطلب...';
     msg.textContent = '';
 
     try{
-      var res = await fetch('/api/create-service-request', {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({
+      var res = await AarafIntake.submit('/api/create-service-request', {
           customer_name: name,
           customer_phone: phone,
           service_type: 'التوكيل في القضايا',
           service_name: selectedService,
           details: details,
           attachments: []
-        })
-      });
+        }, [], btn);
 
       var data = await res.json();
 
@@ -1682,8 +1682,7 @@ document.body.style.overflow = 'hidden';
 
       pushCaseTrackingEvent(
   'service_request_submitted',
-  selectedService
-);
+  selectedService, data.request.id);
       closeOrder();
 
       document.getElementById('caseSuccessModal').classList.add('show');
@@ -1813,6 +1812,7 @@ document.body.style.overflow = 'hidden';
         return;
       }
 
+      if (btn.disabled) return;
       btn.disabled = true;
       btn.textContent = 'جارٍ الإرسال...';
       msg.textContent = '';
@@ -1840,11 +1840,7 @@ document.body.style.overflow = 'hidden';
               problem: problem
             };
 
-        var res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(requestData)
-        });
+        var res = await AarafIntake.submit(endpoint, requestData, [], btn);
 
         var data = await res.json();
 

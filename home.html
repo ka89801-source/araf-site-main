@@ -2541,6 +2541,7 @@ appearance:none;
   }
 }  
   </style>
+<script src="intake-client.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -3356,11 +3357,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="home-order-field full">
 
             <label for="homeAttachments">
-              مرفقات (اختياري)
+              مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت
             </label>
 
             <input
-              type="file"
+              accept=".pdf,.docx,.jpg,.jpeg,.png" type="file"
               id="homeAttachments"
               multiple
             >
@@ -3669,7 +3670,7 @@ const HOME_SERVICE_TRACKING = {
   }
 };
 
-function pushHomeTrackingEvent(eventName, serviceName){
+function pushHomeTrackingEvent(eventName, serviceName, receipt){
 
   const service = HOME_SERVICE_TRACKING[serviceName];
 
@@ -3679,13 +3680,15 @@ function pushHomeTrackingEvent(eventName, serviceName){
 
   window.dataLayer = window.dataLayer || [];
 
-  window.dataLayer.push({
+  const event = {
     event: eventName,
     service_id: service.id,
     service_name: serviceName,
     service_value: service.value,
     currency: 'SAR'
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 }
 
 
@@ -3855,6 +3858,8 @@ document.getElementById(
     submitBtn.textContent;
 
 
+  if (submitBtn.disabled) return;
+
   submitBtn.disabled = true;
   submitBtn.textContent =
     'جارٍ إرسال الطلب...';
@@ -3863,16 +3868,7 @@ document.getElementById(
   try{
 
     const response =
-      await fetch(
-        '/api/create-service-request',
-        {
-          method:'POST',
-
-          headers:{
-            'Content-Type':'application/json'
-          },
-
-          body:JSON.stringify({
+      await AarafIntake.submit('/api/create-service-request', {
 
             customer_name:name,
 
@@ -3890,9 +3886,7 @@ document.getElementById(
               Array.from(files || [])
                 .map(function(file){
                   return file.name;
-                })
-
-          })
+                }, files, submitBtn)
 
         }
       );
@@ -3913,8 +3907,7 @@ document.getElementById(
 
 pushHomeTrackingEvent(
   'service_request_submitted',
-  homeSelectedServiceName
-);
+  homeSelectedServiceName, data.request.id);
     
     this.reset();
 

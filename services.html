@@ -1251,6 +1251,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     .wl-reveal{opacity:1;transform:none}
   }
 </style>
+<script src="intake-client.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -1682,8 +1683,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <textarea id="details" placeholder="اشرح طلبك القانوني باختصار، وأي تفاصيل تساعد على فهم احتياجك" required></textarea>
           </div>
           <div class="field full">
-            <label for="attachments">مرفقات (اختياري)</label>
-            <input id="attachments" multiple type="file"/>
+            <label for="attachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت</label>
+            <input accept=".pdf,.docx,.jpg,.jpeg,.png" id="attachments" multiple type="file"/>
           </div>
         </div>
 
@@ -1856,7 +1857,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 };
 
 
-function pushServiceTrackingEvent(eventName, serviceName) {
+function pushServiceTrackingEvent(eventName, serviceName, receipt) {
 
   var service = SERVICE_TRACKING[serviceName];
 
@@ -1866,13 +1867,15 @@ function pushServiceTrackingEvent(eventName, serviceName) {
 
   window.dataLayer = window.dataLayer || [];
 
-  window.dataLayer.push({
+  const event = {
     event: eventName,
     service_id: service.id,
     service_name: serviceName,
     service_value: service.value,
     currency: 'SAR'
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 }
 
   (function fillUserData(){
@@ -1957,23 +1960,19 @@ document.body.style.overflow = 'hidden';
     }
 
     if(submitBtn){
-      submitBtn.disabled = true;
+      if (submitBtn.disabled) return;      submitBtn.disabled = true;
       submitBtn.classList.add('loading');
       submitBtn.innerHTML = '<span>جارٍ إرسال الطلب...</span>';
     }
 
     try{
-      var res = await fetch('/api/create-service-request', {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
+      var res = await AarafIntake.submit('/api/create-service-request', {
           customer_name: name,
           customer_phone: phone,
           service_type: selectedServiceName,
           service_name: selectedServiceName,
           details: details,
-          attachments: Array.from(files || []).map(function(file){ return file.name; })
-        })
+          attachments: Array.from(files || []).map(function(file){ return file.name; }, files, submitBtn)
       });
 
       var data = await res.json();
@@ -1984,8 +1983,7 @@ document.body.style.overflow = 'hidden';
 
 pushServiceTrackingEvent(
   'service_request_submitted',
-  selectedServiceName
-);
+  selectedServiceName, data.request.id);
 
 document.getElementById('orderForm').reset();
 closeOrder();
@@ -2127,6 +2125,7 @@ showOrderSuccess();
         return;
       }
 
+      if (btn.disabled) return;
       btn.disabled = true;
       btn.textContent = 'جارٍ الإرسال...';
       msg.textContent = '';
@@ -2154,11 +2153,7 @@ showOrderSuccess();
               problem: problem
             };
 
-        var res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(requestData)
-        });
+        var res = await AarafIntake.submit(endpoint, requestData, [], btn);
 
         var data = await res.json();
 
