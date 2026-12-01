@@ -311,19 +311,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   /* استقرار الشعار */
 setTimeout(function(){
   document.body.classList.add('ready');
-}, reducedMotion ? 300 : 2200);
+}, reducedMotion ? 300 : 800);
 
 /* منح العبارة الأولى وقتًا كافيًا للقراءة */
 setTimeout(function(){
   document.body.classList.add('swap');
-}, reducedMotion ? 900 : 5500);
+}, reducedMotion ? 900 : 1500);
 
 /* الانتقال مباشرة دون ترك الصفحة فارغة */
 setTimeout(function(){
 
   window.location.replace('home.html');
 
-}, reducedMotion ? 1400 : 4500);
+}, reducedMotion ? 1400 : 3000);
 })();
 </script>
 </body>
