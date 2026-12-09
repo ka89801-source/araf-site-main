@@ -98,3 +98,93 @@ test('shared limiter counts requests across workers',async()=>{
     assert.equal((await db.query("select public.aaraf_admit('same-identity') as ok")).rows[0].ok,expected);
   }
 });
+
+test('legal problem intake requires a description and creates an unpriced, attributable order', async () => {
+  const payload = {...order(), service_name:'لدي مشكلة قانونية', service_type:'مراجعة عقد', price:300, source:'direct_services'};
+  for (const details of [undefined, '   ', 'ع'.repeat(3001)]) {
+    assert.equal((await send('service', {...payload, details})).code, 400);
+  }
+  const saved = await send('service', payload);
+  assert.equal(saved.code, 200);
+  const row = (await db.query('select service_name,service_type,price,source,payment_status,details from service_requests where id=$1', [saved.data.request.id])).rows[0];
+  assert.deepEqual(row, {service_name:payload.service_name, service_type:payload.service_name, price:null,
+    source:'legal_problem', payment_status:'pending_quote', details:payload.details});
+});
+
+test('homepage legal problem journeys reach the operational table once after a lost acknowledgement', {
+  skip: !process.env.AARAF_CHROMIUM && 'Set AARAF_CHROMIUM to run the browser integration'
+}, async () => {
+  const {chromium} = require('playwright-core');
+  const path = require('node:path');
+  const browser = await chromium.launch({executablePath:process.env.AARAF_CHROMIUM, args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
+  try {
+    for (const width of [360,768,1366]) {
+      const page = await browser.newPage({viewport:{width,height:800}, reducedMotion:'reduce'});
+      const draft = 'اختبار وصف مختلف بعرض ' + width;
+      const details = draft + ' بعد التعديل';
+      const errors = [];
+      let attempts = 0;
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('dialog', d => d.dismiss());
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.hostname !== 'test.local') return route.abort();
+        if (url.pathname === '/api/create-service-request') {
+          const result = await send('service', route.request().postDataJSON());
+          if (++attempts === 1) return route.abort();
+          return route.fulfill({status:result.code, json:result.data});
+        }
+        return route.fulfill({path:path.join(__dirname,'..',url.pathname)});
+      });
+      await page.goto('https://test.local/home.html');
+      const start = page.locator('#problemForm button');
+      const form = page.locator('#homeOrderModal');
+      const description = page.locator('#problemDescription');
+      await page.waitForFunction(() => window.dataLayer.some(d => d.event === 'legal_problem_view'));
+      const box = await start.boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= 800, 'primary action in first viewport');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await description.fill('   ');
+      await start.click();
+      assert.equal(await form.isVisible(), false);
+      await description.fill(draft);
+      await start.click();
+      assert.equal(await page.locator('#homeDetails').inputValue(), draft);
+      assert.equal(await form.locator('.home-order-price').isVisible(), false);
+      await page.locator('#homeDetails').fill(details);
+      await form.locator('.home-order-close').click();
+      assert.equal(await description.inputValue(), details);
+      await start.click();
+      await page.locator('#homeFullName').fill('اسم تجريبي');
+      await page.locator('#homePhone').fill('0501234567');
+      const submit = form.locator('[type=submit]');
+      await submit.click();
+      await page.waitForFunction(() => !document.querySelector('.home-order-submit').disabled);
+      assert.equal(await form.isVisible(), true);
+      assert.equal(await page.locator('#homeDetails').inputValue(), details);
+      await submit.click();
+      await page.locator('#homeOrderSuccess.show').waitFor();
+      assert.equal(attempts, 2);
+      assert.equal(await description.inputValue(), '');
+      const rows = await db.query('select price,source,payment_status from service_requests where details=$1', [details]);
+      assert.deepEqual(rows.rows, [{price:null,source:'legal_problem',payment_status:'pending_quote'}]);
+      const events = await page.evaluate(() => window.dataLayer.filter(d => d.service_id === 'legal_problem'));
+      for (const name of ['legal_problem_view','legal_problem_interaction','service_request_submitted']) {
+        assert.equal(events.filter(e => e.event === name).length, 1);
+      }
+      assert.equal(events.filter(e => e.event === 'legal_problem_start').length, 3);
+      assert.equal(events.filter(e => e.event === 'service_form_open').length, 2);
+      for (const event of events) {
+        assert.deepEqual(Object.keys(event).filter(k => !['event','service_id','service_name','service_value','currency','event_id'].includes(k)), []);
+        assert.equal(event.service_value, null);
+        assert.doesNotMatch(JSON.stringify(event), /0501234567|اسم تجريبي|اختبار وصف/);
+      }
+      await page.locator('#homeOrderSuccess button').click();
+      await page.locator('.wl-price-btn').first().evaluate(b => b.click());
+      assert.match(await form.locator('.home-order-price').innerText(), /300/);
+      assert.equal(await page.locator('#homeDetails').inputValue(), '');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
