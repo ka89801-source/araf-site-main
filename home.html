@@ -560,6 +560,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       transition:transform .3s var(--ease),box-shadow .3s var(--ease),background .3s var(--ease),border-color .3s var(--ease);
     }
 
+    .wl-hero-actions button.wl-btn{line-height:inherit}
     .wl-btn svg{width:17px;height:17px;transition:transform .3s var(--ease)}
     .wl-btn:hover svg{transform:translateX(-4px)}
 
@@ -2001,6 +2002,14 @@ appearance:none;
   padding:22px 24px;
 }
 
+.home-order-service[hidden], .home-order-price[hidden]{
+  display:none;
+}
+
+.home-order-price[hidden] + .home-order-submit{
+  margin-inline-start:auto;
+}
+
 .home-order-service{
   display:inline-flex;
   align-items:center;
@@ -2540,30 +2549,6 @@ appearance:none;
     font-size:12.5px;
   }
 }  
-    .wl-problem {max-width:36rem;margin-bottom:1.8rem}
-    .wl-problem .wl-hero-eyebrow {margin-bottom:12px}
-    .wl-problem .wl-hero-title {margin-bottom:12px}
-    .wl-problem .wl-hero-desc {margin-bottom:20px;color:#e7eef0}
-    .wl-problem label {display:block;font-weight:700;font-size:14px;margin-bottom:6px}
-    .wl-problem textarea {
-      display:block;width:100%;box-sizing:border-box;resize:vertical;
-      padding:12px 16px;border:1px solid #d8d8ce;border-radius:14px;
-      background:#fcfbf8;color:var(--nvd);font:inherit;font-size:16px;line-height:1.65;
-    }
-    .wl-problem textarea::placeholder {color:#56666b}
-    .wl-problem :focus-visible {outline:3px solid var(--gdl);outline-offset:3px}
-    .wl-problem-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;margin-top:12px}
-    .wl-problem-actions a {color:#fff;text-decoration:underline;text-underline-offset:4px;padding:10px 0;font-size:14px}
-    .wl-problem-trust {display:flex;flex-wrap:wrap;gap:5px 17px;list-style:none;padding:0;margin:14px 0 0}
-    .wl-problem-trust li {display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#e3ecec}
-    .wl-problem-trust svg {width:15px;height:15px;flex:none;fill:none;stroke:var(--gdl);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-    .home-order-footer [hidden] {display:none}
-    .home-order-footer:has(.home-order-price[hidden]) {justify-content:flex-end}
-    @media(max-width:600px){
-      .wl-problem-actions {justify-content:center}
-      .wl-problem-trust {justify-content:center;gap:4px 12px}
-      .wl-problem {margin-bottom:20px}
-    }
   </style>
 <script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
@@ -2858,26 +2843,27 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     <div class="wl-container">
       <div class="wl-hero-inner">
-        <section class="wl-problem" aria-labelledby="problem-title">
-          <div class="wl-hero-eyebrow">لدي مشكلة قانونية</div>
-          <h1 class="wl-hero-title" id="problem-title">لديك مشكلة قانونية<br><em>ولا تعرف من أين تبدأ؟</em></h1>
-          <p class="wl-hero-desc">أخبرنا عن مشكلتك، وسنساعدك في تحديد الخدمة القانونية المناسبة لك.</p>
-          <form id="problemForm">
-            <label for="problemDescription">وصف المشكلة</label>
-            <textarea id="problemDescription" rows="3" maxlength="3000" required placeholder="اشرح لنا مشكلتك القانونية..." autocomplete="off" data-clarity-mask></textarea>
-            <div class="wl-problem-actions">
-              <button type="submit" class="wl-btn wl-btn-gold">ابدأ طلبك القانوني
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7 7-7-7 7-7"/></svg>
-              </button>
-              <a href="choose-service.html">أعرف الخدمة التي أحتاجها</a>
-            </div>
-          </form>
-          <ul class="wl-problem-trust">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>خصوصية وسرية</li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8L3 11z"/><circle cx="8" cy="8" r="1"/></svg>أسعار واضحة</li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20m-7 5h3"/></svg>الدفع بعد الإنجاز للخدمات المشمولة</li>
-          </ul>
-        </section>
+        <div class="wl-hero-eyebrow wl-reveal">منصة تقنية سعودية للخدمات القانونية</div>
+
+        <h1 class="wl-hero-title wl-reveal wl-d1">
+          خدمات قانونية موثوقة<br>
+          <em>بأسعار واضحة وشفافة</em>
+        </h1>
+
+        <p class="wl-hero-desc wl-reveal wl-d2">
+          تتيح لك أعراف طلب الخدمات القانونية وإدارتها بسهولة، وتُنفذ الأعمال القانونية بواسطة محامين ومختصين متعاقدين للعمل عبر المنصة — <strong>بدون تسجيل دخول وبخطوات طلب بسيطة وواضحة.</strong>
+        </p>
+
+        <div class="wl-hero-actions wl-reveal wl-d3">
+          <a href="choose-service.html" class="wl-btn wl-btn-gold">
+            <span>ابدأ بطلب خدمتك الآن</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+          </a>
+          <a href="#services" class="wl-btn wl-btn-outline-light">استعرض الخدمات</a>
+          <button type="button" id="legalProblemButton" class="wl-btn wl-btn-outline-light" aria-haspopup="dialog" aria-controls="homeOrderModal">لدي مشكلة قانونية</button>
+        </div>
 
         <div class="wl-hero-trust wl-reveal wl-d4">
           <div class="wl-hero-avatars" aria-hidden="true">
@@ -3371,7 +3357,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </label>
 
             <textarea
-              id="homeDetails" maxlength="3000"
+              id="homeDetails" maxlength="3000" data-clarity-mask
               placeholder="اشرح طلبك القانوني باختصار، وأي تفاصيل تساعد على فهم احتياجك"
               required
             ></textarea>
@@ -3673,8 +3659,11 @@ const arafSupabase = window.supabase?.createClient(
 let homeSelectedServiceName = '';
 
 const problemService = 'لدي مشكلة قانونية';
-const problemDescription = document.getElementById('problemDescription');
-const problemForm = document.getElementById('problemForm');
+const problemButton = document.getElementById('legalProblemButton');
+const homeDetails = document.getElementById('homeDetails');
+const directPlaceholder = homeDetails.placeholder;
+let problemDraft = '';
+let problemInteractionTracked = false;
 const homeOrderTrustText = document.querySelector('.home-order-trust-text');
 const directOrderTrustText = homeOrderTrustText.textContent.trim();
 const HOME_SERVICE_TRACKING = {
@@ -3730,23 +3719,17 @@ if ('IntersectionObserver' in window) {
       observer.disconnect();
     }
   }, {threshold: 0.5});
-  observer.observe(problemForm);
+  observer.observe(problemButton);
 }
-problemDescription.addEventListener('focus', () => {
-  pushHomeTrackingEvent('legal_problem_interaction', problemService);
-}, {once: true});
-problemDescription.addEventListener('input', () => problemDescription.setCustomValidity(''));
-problemForm.querySelector('button').addEventListener('click', () => {
+problemButton.addEventListener('click', () => {
   pushHomeTrackingEvent('legal_problem_start', problemService);
-});
-problemForm.addEventListener('submit', event => {
-  event.preventDefault();
-  if (!problemDescription.value.trim()) {
-    problemDescription.setCustomValidity('اكتب وصفًا لمشكلتك للمتابعة.');
-    problemDescription.reportValidity();
-    return;
-  }
   openHomeOrder(problemService, null);
+});
+homeDetails.addEventListener('input', () => {
+  if (homeSelectedServiceName === problemService && !problemInteractionTracked) {
+    problemInteractionTracked = true;
+    pushHomeTrackingEvent('legal_problem_interaction', problemService);
+  }
 });
 
 function openHomeOrder(serviceName, price){
@@ -3789,16 +3772,26 @@ function openHomeOrder(serviceName, price){
 
 
   const isProblem = serviceName === problemService;
-  document.getElementById('homeOrderTitle').textContent = isProblem ? 'استكمال بيانات التواصل' : 'طلب خدمة مباشرة';
+  document.getElementById('homeOrderTitle').textContent = isProblem ? 'لدي مشكلة قانونية' : 'طلب خدمة مباشرة';
   const priceLabel = document.getElementById('homeSelectedPrice');
   priceLabel.parentElement.hidden = isProblem;
   priceLabel.textContent = isProblem ? '' : price + ' ر.س';
   homeOrderTrustText.textContent = isProblem
     ? 'سيراجع فريق أعراف وصفك ويتواصل معك لتحديد الخدمة المناسبة وإبلاغك بتكلفتها قبل البدء.'
     : directOrderTrustText;
-  if (isProblem) document.getElementById('homeDetails').value = problemDescription.value.trim();
+  document.getElementById('homeSelectedService').hidden = isProblem;
+  const descriptionField = homeDetails.closest('.home-order-field');
+  descriptionField.querySelector('label').textContent = isProblem ? 'وصف المشكلة' : 'وصف الطلب';
+  homeDetails.placeholder = isProblem ? 'اشرح لنا مشكلتك القانونية...' : directPlaceholder;
+  if (isProblem) {
+    form.querySelector('.home-order-grid').prepend(descriptionField);
+    homeDetails.value = problemDraft;
+  } else {
+    document.getElementById('homeAttachments').closest('.home-order-field').before(descriptionField);
+  }
   document.getElementById('homeOrderModal').classList.add('show');
-  if (isProblem) document.getElementById('homeFullName').focus();
+  document.querySelector('.home-order-card').scrollTop = 0;
+  if (isProblem) homeDetails.focus({preventScroll:true});
 
   pushHomeTrackingEvent(
     'service_form_open',
@@ -3812,8 +3805,8 @@ function openHomeOrder(serviceName, price){
 function closeHomeOrder(){
   if (document.querySelector('#homeOrderForm [type=submit]').disabled) return;
   if (homeSelectedServiceName === problemService) {
-    problemDescription.value = document.getElementById('homeDetails').value;
-    problemForm.querySelector('button').focus({preventScroll:true});
+    problemDraft = homeDetails.value;
+    problemButton.focus({preventScroll:true});
   }
 
   document.getElementById(
@@ -3842,7 +3835,7 @@ function closeHomeOrderSuccess(){
   ).classList.remove('show');
 
   document.body.style.overflow = '';
-  if (homeSelectedServiceName === problemService) problemForm.querySelector('button').focus({preventScroll:true});
+  if (homeSelectedServiceName === problemService) problemButton.focus({preventScroll:true});
 }
 
 

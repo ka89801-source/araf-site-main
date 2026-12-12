@@ -137,27 +137,35 @@ test('homepage legal problem journeys reach the operational table once after a l
         return route.fulfill({path:path.join(__dirname,'..',url.pathname)});
       });
       await page.goto('https://test.local/home.html');
-      const start = page.locator('#problemForm button');
+      const start = page.getByRole('button', {name:'لدي مشكلة قانونية'});
       const form = page.locator('#homeOrderModal');
-      const description = page.locator('#problemDescription');
+      const description = page.locator('#homeDetails');
+      assert.equal(await page.locator('.wl-hero textarea').count(), 0);
+      assert.equal(await page.locator('.wl-hero-actions a').count(), 2);
+      assert.equal(await page.locator('.wl-hero-actions .wl-btn-outline-light').count(), 2);
       await page.waitForFunction(() => window.dataLayer.some(d => d.event === 'legal_problem_view'));
       const box = await start.boundingBox();
+      const servicesBox = await page.locator('.wl-hero-actions a[href="#services"]').boundingBox();
+      assert.equal(box.height, servicesBox.height);
       assert.ok(box.y >= 0 && box.y + box.height <= 800, 'primary action in first viewport');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await description.fill('   ');
       await start.click();
-      assert.equal(await form.isVisible(), false);
-      await description.fill(draft);
-      await start.click();
-      assert.equal(await page.locator('#homeDetails').inputValue(), draft);
+      assert.equal(await description.isVisible(), true);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'homeDetails');
       assert.equal(await form.locator('.home-order-price').isVisible(), false);
-      await page.locator('#homeDetails').fill(details);
+      assert.equal(await form.locator('#homeSelectedService').isVisible(), false);
+      await description.fill(draft);
       await form.locator('.home-order-close').click();
-      assert.equal(await description.inputValue(), details);
+      assert.equal(await form.isVisible(), false);
       await start.click();
+      assert.equal(await description.inputValue(), draft);
       await page.locator('#homeFullName').fill('اسم تجريبي');
       await page.locator('#homePhone').fill('0501234567');
       const submit = form.locator('[type=submit]');
+      await description.fill('   ');
+      await submit.click();
+      assert.equal(attempts, 0);
+      await description.fill(details);
       await submit.click();
       await page.waitForFunction(() => !document.querySelector('.home-order-submit').disabled);
       assert.equal(await form.isVisible(), true);
@@ -172,7 +180,7 @@ test('homepage legal problem journeys reach the operational table once after a l
       for (const name of ['legal_problem_view','legal_problem_interaction','service_request_submitted']) {
         assert.equal(events.filter(e => e.event === name).length, 1);
       }
-      assert.equal(events.filter(e => e.event === 'legal_problem_start').length, 3);
+      assert.equal(events.filter(e => e.event === 'legal_problem_start').length, 2);
       assert.equal(events.filter(e => e.event === 'service_form_open').length, 2);
       for (const event of events) {
         assert.deepEqual(Object.keys(event).filter(k => !['event','service_id','service_name','service_value','currency','event_id'].includes(k)), []);
@@ -181,6 +189,8 @@ test('homepage legal problem journeys reach the operational table once after a l
       }
       await page.locator('#homeOrderSuccess button').click();
       await page.locator('.wl-price-btn').first().evaluate(b => b.click());
+      assert.equal(await form.locator('#homeSelectedService').isVisible(), true);
+      assert.equal(await form.locator('.home-order-grid input, .home-order-grid textarea').first().getAttribute('id'), 'homeFullName');
       assert.match(await form.locator('.home-order-price').innerText(), /300/);
       assert.equal(await page.locator('#homeDetails').inputValue(), '');
       assert.deepEqual(errors, []);
