@@ -4,6 +4,24 @@
 const lawyers = [
 ];
 
-if (lawyers.length) {
-  import('./carousel.js').then(({showLawyers}) => showLawyers(lawyers));
+const previewHost = 'araf-site-main-git-dev-aaraf-ai-v1-ka89801-sources-projects.vercel.app';
+const demo = !lawyers.length && location.hostname === previewHost;
+
+if (lawyers.length || demo) {
+  const {showLawyers} = await import('./carousel.js');
+  if (demo) {
+    const names = [
+      'فهد عبدالله الحربي', 'سارة ناصر العتيبي', 'سلمان أحمد الدوسري',
+      'ريم خالد السبيعي', 'عمر صالح الزهراني', 'نورة سعد القحطاني',
+      'فيصل علي الغامدي', 'هند ماجد المطيري', 'عبدالله حسن الشمري'
+    ];
+    document.querySelector('#lawyers .wl-section-desc').textContent =
+      'معاينة تجريبية بأسماء افتراضية وصور مولّدة بالذكاء الاصطناعي.';
+    showLawyers(names.map((name, index) => ({name, photo: 'demo-' + (index + 1) + '.webp'})));
+  } else {
+    showLawyers(lawyers);
+  }
+  if (location.hash === '#lawyers') {
+    document.getElementById('lawyers').scrollIntoView({block:'center', behavior:'instant'});
+  }
 }

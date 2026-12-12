@@ -19,14 +19,15 @@ test('lawyers strip handles empty, single, broken and looping lists, RTL input a
 
     const tile = await sharp({create:{width:120,height:120,channels:3,background:'#234D63'}}).webp().toBuffer();
     let entries = [];
+    const preview = 'araf-site-main-git-dev-aaraf-ai-v1-ka89801-sources-projects.vercel.app';
     const routeAssets = route => {
       const url = new URL(route.request().url());
-      if (url.hostname !== 'test.local') return route.abort();
+      if (!['test.local', preview].includes(url.hostname)) return route.abort();
       if (url.pathname === '/lawyers/roster.js') {
         return route.fulfill({contentType:'text/javascript', body:roster.replace(/const lawyers = \[[\s\S]*?\];/, 'const lawyers = ' + JSON.stringify(entries) + ';')});
       }
       if (url.pathname === '/lawyers/broken.webp') return route.fulfill({status:404});
-      if (url.pathname.endsWith('.webp')) return route.fulfill({contentType:'image/webp',body:tile});
+      if (url.pathname.startsWith('/lawyers/qa-')) return route.fulfill({contentType:'image/webp',body:tile});
       return route.fulfill({path:path.join(root, url.pathname)});
     };
     const open = async count => {
@@ -63,6 +64,18 @@ test('lawyers strip handles empty, single, broken and looping lists, RTL input a
     };
     await open(0);
     assert.equal(await section.isVisible(), false);
+    await page.goto('https://' + preview + '/home.html#lawyers');
+    const portraits = section.locator('ul:not([aria-hidden]) img');
+    await portraits.first().waitFor();
+    assert.equal(await portraits.count(), 9);
+    await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    assert.match(await section.innerText(), /أسماء افتراضية/);
+    await moving();
+    entries = [{name:'فحص القائمة المعتمدة',photo:'qa-1.webp'}];
+    await page.reload();
+    await portraits.first().waitFor();
+    assert.equal(await portraits.count(), 1);
+    assert.doesNotMatch(await section.innerText(), /أسماء افتراضية/);
     await open(1);
     assert.equal(await section.locator('img').count(), 1);
     assert.equal(await toggle.isVisible(), false);

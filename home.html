@@ -3686,6 +3686,7 @@ window.addEventListener('beforeunload', function(){
 
 window.addEventListener('pageshow', function(){
   requestAnimationFrame(function(){
+    if (location.hash === '#lawyers') return;
     window.scrollTo(0, 0);
   });
 });
