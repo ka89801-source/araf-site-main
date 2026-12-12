@@ -1,0 +1,107 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {chromium} = require('playwright-core');
+
+const root = path.resolve(__dirname, '..');
+const host = 'araf-site-main-git-dev-aaraf-ai-v1-ka89801-sources-projects.vercel.app';
+const options = {skip: !process.env.AARAF_CHROMIUM && 'Set AARAF_CHROMIUM for browser tests'};
+
+async function openBrowser(t) {
+  const browser = await chromium.launch({executablePath:process.env.AARAF_CHROMIUM, args:['--no-sandbox','--disable-gpu']});
+  t.after(() => browser.close());
+  return browser;
+}
+
+async function fixture(browser, width, reducedMotion = 'no-preference') {
+  const page = await browser.newPage({viewport:{width,height:844},isMobile:width < 600,reducedMotion});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(7000);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== host) return route.abort();
+    return route.fulfill({path:path.join(root,url.pathname)});
+  });
+  return {page,errors};
+}
+
+test('team fragment stays in position through delayed scripts, portraits and page load', options, async t => {
+  const browser = await openBrowser(t);
+  for (const width of [390,768,1366]) {
+    const {page,errors} = await fixture(browser,width);
+    const roster = Promise.withResolvers();
+    const comments = Promise.withResolvers();
+    await page.route('**/lawyers/roster.js', async route => {await roster.promise; await route.fallback();});
+    await page.route('https://cdn.jsdelivr.net/**', async route => {await comments.promise; await route.abort();});
+    await page.addInitScript(() => {
+      window.positions = [];
+      function sample() {
+        if (document.querySelector('.wl-hero') && getComputedStyle(document.body).opacity === '1') {
+          window.positions.push(scrollY);
+        }
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+    await page.goto('https://' + host + '/home.html#lawyers',{waitUntil:'commit'});
+    const team = page.locator('#lawyers');
+    await page.waitForFunction(() => document.readyState === 'interactive' && window.positions.length >= 3);
+    const before = await team.boundingBox();
+    assert.ok(before && before.y >= 0 && before.y < 300);
+    roster.resolve();
+    await team.locator('img').first().waitFor();
+    await team.locator('img').evaluateAll(images => Promise.all(images.map(i => i.decode())));
+    comments.resolve();
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(450);
+    const positions = await page.evaluate(() => window.positions);
+    assert.ok(Math.min(...positions) > 0, 'no frame at the top before opening the strip');
+    assert.ok(Math.max(...positions) - Math.min(...positions) <= 1, 'no second scroll on load');
+    const after = await team.boundingBox();
+    assert.ok(Math.abs(before.y - after.y) <= 1 && after.y + after.height <= 844);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+test('a failed roster does not leave a placeholder or disable the home page', options, async t => {
+  const browser = await openBrowser(t);
+  const {page,errors} = await fixture(browser,390);
+  await page.route('**/lawyers/roster.js', route => route.abort());
+  await page.goto('https://' + host + '/home.html#lawyers');
+  assert.equal(await page.locator('#lawyers').isVisible(),false);
+  assert.equal(await page.evaluate(() => scrollY),0);
+  await page.locator('#legalProblemButton').click();
+  assert.ok(await page.locator('#homeOrderModal').isVisible());
+  assert.deepEqual(errors, []);
+});
+
+test('both welcome lines are readable in sequence and the home title appears before the comments SDK', options, async t => {
+  const browser = await openBrowser(t);
+  await Promise.all(['no-preference','reduce'].map(async motion => {
+    const {page,errors} = await fixture(browser,390,motion);
+    const comments = Promise.withResolvers();
+    await page.route('https://cdn.jsdelivr.net/**', async route => {
+      await comments.promise;
+      await route.fulfill({contentType:'text/javascript',body:
+        'window.supabase={createClient(){window.commentsReady=true;return null}}'});
+    });
+    await page.goto('https://' + host + '/index.html');
+    await page.waitForFunction(() => !document.body.classList.contains('swap') &&
+      Array.from(document.querySelectorAll('.tagline .w')).every(el => getComputedStyle(el).opacity === '1') &&
+      document.querySelector('.tagline') && getComputedStyle(document.querySelector('.subline')).opacity === '0');
+    await page.waitForFunction(() => document.querySelector('.subline') &&
+      getComputedStyle(document.querySelector('.subline')).opacity === '1' &&
+      getComputedStyle(document.querySelector('.tagline')).opacity === '0');
+    await page.waitForURL('**/home.html',{waitUntil:'commit'});
+    await page.waitForFunction(() => document.querySelector('.wl-hero-title') &&
+      getComputedStyle(document.querySelector('.wl-hero-title')).opacity === '1');
+    assert.equal(await page.evaluate(() => scrollY),0);
+    comments.resolve();
+    await page.waitForLoadState('load');
+    assert.ok(await page.evaluate(() => window.commentsReady));
+    assert.deepEqual(errors, []);
+  }));
+});

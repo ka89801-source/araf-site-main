@@ -767,7 +767,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     }
 
     /* فريق المحامين */
+    /* لا نعرض الترويسة أولًا إذا وصل رابط الفريق على دفعات. */
+    html.team-parsing{background:var(--bg)}
+    html.team-parsing body{opacity:0}
+    .team-entry .wl-team[hidden]{display:block;min-height:clamp(350px,24vw + 235px,450px)}
+    .team-entry .wl-team[hidden] .wl-section-desc{visibility:hidden}
     .wl-team{
+      scroll-margin-top:clamp(0px,50vh - 210px,320px);
       padding-top:clamp(38px,5vw,72px);
       --portrait-width:clamp(128px,38vw,174px);
       --portrait-gap:clamp(12px,2vw,28px);
@@ -2628,7 +2634,18 @@ appearance:none;
   </style>
 <script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
-<script type="module" src="lawyers/roster.js"></script>
+<script>
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  if (location.hash === '#lawyers') {
+    document.documentElement.classList.add('team-parsing');
+    // Also restore visibility if the HTML response ends before the positioning script.
+    document.addEventListener('readystatechange', () => {
+      document.documentElement.classList.remove('team-parsing');
+    }, {once:true});
+  }
+</script>
+<link rel="modulepreload" href="lawyers/carousel.js">
+<script type="module" id="team-roster" src="lawyers/roster.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -3673,30 +3690,27 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </span>
 
 </a> 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-  /* عند تحديث الصفحة ابدأ دائمًا من الأعلى */
-if ('scrollRestoration' in history) {
-  history.scrollRestoration = 'manual';
+// Resolve the fragment during parsing, before deferred scripts or images finish.
+if (location.hash === '#lawyers') {
+  const root = document.documentElement;
+  const team = document.getElementById('lawyers');
+  const roster = document.getElementById('team-roster');
+  root.classList.replace('team-parsing', 'team-entry');
+  team.scrollIntoView({block:'start', behavior:'instant'});
+  const finishEntry = () => {
+    root.classList.remove('team-entry');
+    if (team.hidden && location.hash === '#lawyers') window.scrollTo({top:0, behavior:'instant'});
+  };
+  roster.addEventListener('load', finishEntry, {once:true});
+  roster.addEventListener('error', finishEntry, {once:true});
 }
 
-window.addEventListener('beforeunload', function(){
-  window.scrollTo(0, 0);
-});
-
-window.addEventListener('pageshow', function(){
-  requestAnimationFrame(function(){
-    if (location.hash === '#lawyers') return;
-    window.scrollTo(0, 0);
-  });
-});
-    const ARAF_SUPABASE_URL = 'https://yuoforvbxpwislmdrvvb.supabase.co';
+const ARAF_SUPABASE_URL = 'https://yuoforvbxpwislmdrvvb.supabase.co';
 const ARAF_SUPABASE_KEY = 'sb_publishable_tyyiEKXaSDaUKN_HCLkBGg_vZTYMwki';
 
-const arafSupabase = window.supabase?.createClient(
-  ARAF_SUPABASE_URL,
-  ARAF_SUPABASE_KEY
-);
+let arafSupabase;
     // السنة الحالية
     document.getElementById('wl-year').textContent = new Date().getFullYear();
 /* ================= واتساب العائم ================= */
@@ -4249,7 +4263,10 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 
 });
-document.addEventListener('DOMContentLoaded', loadComments);
+document.addEventListener('DOMContentLoaded', function(){
+  arafSupabase = window.supabase?.createClient(ARAF_SUPABASE_URL, ARAF_SUPABASE_KEY);
+  loadComments().catch(() => console.warn('aaraf.comments.unavailable'));
+});
 
   /* ================= قائمة صفحات الموقع ================= */
 
