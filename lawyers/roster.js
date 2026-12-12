@@ -4,6 +4,7 @@ import {showLawyers} from './carousel.js';
 // { name: 'الاسم الكامل', photo: 'filename.webp' },
 // لتحضير الصورة من خارج المستودع شغّل node ops/prepare-lawyer-photo.cjs INPUT filename.webp
 const lawyers = [
+  { name: 'المحامي سُهيل الشهري', photo: 'suhail-alshahri.webp' },
 ];
 
 const previewHost = 'araf-site-main-git-dev-aaraf-ai-v1-ka89801-sources-projects.vercel.app';
