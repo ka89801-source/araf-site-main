@@ -766,6 +766,82 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       font-weight:400;
     }
 
+    /* فريق المحامين */
+    .wl-team{
+      padding-top:clamp(38px,5vw,72px);
+      --portrait-width:clamp(128px,38vw,174px);
+      --portrait-gap:clamp(12px,2vw,28px);
+    }
+    .wl-team .wl-section-head{margin-bottom:26px}
+    .wl-team .wl-section-title{margin-bottom:6px;font-size:clamp(22px,3vw,34px)}
+    .wl-team .wl-section-title em{color:var(--gdd);font-style:normal}
+    .wl-team-window{
+      overflow:hidden;
+      margin-inline:auto;
+      direction:rtl;
+      touch-action:pan-y pinch-zoom;
+      user-select:none;
+      -webkit-user-select:none;
+      cursor:grab;
+      mask-image:linear-gradient(to right,transparent,#000 18px,#000 calc(100% - 18px),transparent);
+    }
+    .wl-team-window:active{cursor:grabbing}
+    .wl-team-track,.wl-team-list{display:flex}
+    .wl-team-list{
+      flex:none;
+      gap:var(--portrait-gap);
+      padding-inline-end:var(--portrait-gap);
+      list-style:none;
+    }
+    .wl-team-list li{
+      width:var(--portrait-width);
+      text-align:center;
+      font:700 clamp(14px,1.5vw,16px)/1.6 'Tajawal',sans-serif;
+      color:var(--nv);
+      overflow-wrap:anywhere;
+      text-wrap:balance;
+    }
+    .wl-team-list img{
+      display:block;
+      width:88%;
+      height:auto;
+      aspect-ratio:1;
+      margin:5px auto 14px;
+      object-fit:cover;
+      object-position:center 32%;
+      border-radius:50%;
+      background:var(--cd);
+      outline:1px solid var(--line-gold);
+      outline-offset:4px;
+      pointer-events:none;
+    }
+    .wl-team-controls:not([hidden]){
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      gap:8px;
+      margin-top:16px;
+    }
+    .wl-team-controls::before,.wl-team-controls::after{
+      content:"";height:1px;width:54px;background:var(--line-gold);margin-inline:6px;
+    }
+    .wl-team-controls button{
+      display:grid;place-items:center;
+      width:44px;height:44px;
+      background:transparent;color:var(--nv);border:0;border-radius:50%;cursor:pointer;
+    }
+    .wl-team-controls button:hover{background:var(--cd)}
+    .wl-team-controls button:focus-visible{outline:2px solid var(--gdd);outline-offset:2px}
+    .wl-team-controls .wl-team-toggle{background:var(--nv);color:var(--gdl)}
+    .wl-team-controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .wl-team-single .wl-team-window{cursor:default;mask-image:none}
+    .wl-team-single .wl-team-track{justify-content:center}
+    .wl-team-single .wl-team-list{padding:0}
+    @media(max-width:720px){
+      .wl-team .wl-section-desc{font-size:14px;text-wrap:balance}
+      .wl-team .wl-section-head{margin-bottom:18px}
+    }
+
     /* ====================================================
        6) بطاقات الخدمات — نظيفة بحد رفيع
     ==================================================== */
@@ -2552,6 +2628,7 @@ appearance:none;
   </style>
 <script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
+<script type="module" src="lawyers/roster.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -2941,6 +3018,30 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </div>
 
+  <section class="wl-team" id="lawyers" aria-labelledby="lawyers-title" hidden>
+    <div class="wl-container">
+      <div class="wl-section-head">
+        <h2 class="wl-section-title" id="lawyers-title">نخبة من المحامين <em>لخدمتك</em></h2>
+        <p class="wl-section-desc">فريق قانوني متخصص، يعمل على تقديم خدماتك القانونية بعناية واحترافية.</p>
+      </div>
+      <div class="wl-team-window" id="lawyers-window">
+        <div class="wl-team-track">
+          <ul class="wl-team-list"></ul>
+        </div>
+      </div>
+      <div class="wl-team-controls" role="group" aria-label="التحكم في عرض المحامين" hidden>
+        <button type="button" aria-controls="lawyers-window" aria-label="السابق" data-step="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="wl-team-toggle" aria-controls="lawyers-window" aria-label="إيقاف الحركة">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button type="button" aria-controls="lawyers-window" aria-label="التالي" data-step="1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
   <!-- ================= الخدمات الأكثر طلباً ================= -->
   <section class="wl-section" id="services">
     <div class="wl-container">
