@@ -9,7 +9,7 @@ window.AarafIntake=(()=>{
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
   }
-  async function submit(endpoint,fields,selection,button){
+  async function submit(endpoint,fields,selection,button,{reuseReceipt=false}={}){
     const files=Array.from(selection||[]);
     if(files.length>3 || files.some(f=>!f.size || !/\.(?:pdf|docx|png|jpe?g)$/i.test(f.name)) ||
        files.reduce((n,f)=>n+f.size,0)>2*1024*1024)throw Error('يُقبل حتى ثلاثة ملفات PDF أو DOCX أو JPG أو PNG، بإجمالي ٢ ميغابايت.');
@@ -35,7 +35,8 @@ window.AarafIntake=(()=>{
       const data=await response.clone().json();
       if(data.success && data.request?.id){
         write('aaraf.conversion.'+data.request.id,token);
-        forget(key);
+        // Reuse the token on identical subscription requests in this tab.
+        if(!reuseReceipt)forget(key);
       }
     }
     return response;
