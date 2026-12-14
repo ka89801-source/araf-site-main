@@ -229,7 +229,7 @@ test('homepage business application reaches the order queue exactly once, includ
   const path = require('node:path');
   const browser = await chromium.launch({executablePath:process.env.AARAF_CHROMIUM,args:['--no-sandbox','--disable-gpu']});
   try {
-    for (const width of [320,390,768,1366]) {
+    for (const width of [320,375,390,430,768,1366]) {
       const page = await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce',isMobile:width<600,hasTouch:width<600});
       page.setDefaultTimeout(5000);
       const errors = [], requests = [], beforePosts = posts;
@@ -257,6 +257,21 @@ test('homepage business application reaches the order queue exactly once, includ
       assert.equal(await terms.locator('li:visible').count(),6);
       await page.locator('#businessTermsToggle').click();
       const start = page.locator('#businessStart');
+      assert.equal(await start.innerText(),'اطلب الاشتراك');
+      assert.equal(await page.locator('#businessTitle').innerText(),'مستشارك القانوني، كل شهر.');
+      assert.equal(await page.locator('.business-includes li:visible').count(),5);
+      assert.ok(await page.locator('.business-action').evaluate(row=>row.children[0].getBoundingClientRect().bottom > row.children[1].getBoundingClientRect().top));
+      if (width<600) {
+        await page.evaluate(()=>{
+          const action=document.querySelector('.business-action').getBoundingClientRect();
+          const contact=document.getElementById('arafWhatsapp').getBoundingClientRect();
+          window.scrollBy({top:action.bottom-contact.bottom,behavior:'instant'});
+        });
+        const contact=page.locator('#arafWhatsapp');
+        await contact.waitFor({state:'hidden'});
+        await page.locator('#business').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+        await contact.waitFor({state:'visible'});
+      }
       const form = page.locator('#businessForm');
       const submit = form.locator('button[type=submit]');
       await start.click();

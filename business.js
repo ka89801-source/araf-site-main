@@ -21,6 +21,27 @@
     toggle.setAttribute('aria-expanded', String(!terms.hidden));
   });
 
+  // Observe only the strip occupied by the fixed contact button, including safe-area insets.
+  const contact = byId('arafWhatsapp');
+  if (contact && 'IntersectionObserver' in window) {
+    const layout = start.closest('.business-layout');
+    let observer;
+    function watchContact() {
+      observer?.disconnect();
+      const box = contact.getBoundingClientRect();
+      const top = Math.max(0, Math.floor(box.top) - 16);
+      const bottom = Math.max(0, innerHeight - Math.ceil(box.bottom) - 16);
+      observer = new IntersectionObserver(([entry]) => {
+        contact.classList.toggle('business-near', entry.isIntersecting);
+        contact.classList.toggle('business-overlap',
+          entry.isIntersecting && entry.boundingClientRect.right + 12 > box.left);
+      }, {rootMargin: '-' + top + 'px 0px -' + bottom + 'px 0px'});
+      observer.observe(layout);
+    }
+    watchContact();
+    window.addEventListener('resize', watchContact);
+  }
+
   // Keep the submit row outside the scrollable fields when the keyboard opens.
   function fitDialog() {
     if (!dialog.open || !viewport) return;
