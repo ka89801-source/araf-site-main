@@ -229,7 +229,7 @@ test('homepage business application reaches the order queue exactly once, includ
   const path = require('node:path');
   const browser = await chromium.launch({executablePath:process.env.AARAF_CHROMIUM,args:['--no-sandbox','--disable-gpu']});
   try {
-    for (const width of [320,375,390,430,768,1366]) {
+    for (const width of [320,375,390,430,640,768,1000,1366]) {
       const page = await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce',isMobile:width<600,hasTouch:width<600});
       page.setDefaultTimeout(5000);
       const errors = [], requests = [], beforePosts = posts;
@@ -251,19 +251,24 @@ test('homepage business application reaches the order queue exactly once, includ
       await page.locator('#wlMenuBtn').click();
       await page.locator('#wlPagesDropdown a[href="#business"]').click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      const terms = page.locator('#businessTerms');
-      assert.equal(await terms.isVisible(),false);
-      await page.locator('#businessTermsToggle').click();
-      assert.equal(await terms.locator('li:visible').count(),6);
-      await page.locator('#businessTermsToggle').click();
-      const start = page.locator('#businessStart');
-      assert.equal(await start.innerText(),'اطلب الاشتراك');
-      assert.equal(await page.locator('#businessTitle').innerText(),'مستشارك القانوني، كل شهر.');
-      assert.equal(await page.locator('.business-includes li:visible').count(),5);
-      assert.ok(await page.locator('.business-action').evaluate(row=>row.children[0].getBoundingClientRect().bottom > row.children[1].getBoundingClientRect().top));
+      const start = page.getByRole('button',{name:'اطلب الاشتراك',exact:true});
+      assert.equal(await page.locator('#abb-title').textContent(),'مستشارك القانوني، كل شهر.');
+      assert.deepEqual(await page.locator('.abb-sentence em').allTextContents(),
+        ['4 استشارات','مراجعة عقدين','صياغة خطاب']);
+      assert.equal(await page.locator('.abb-price strong').innerText(),'399');
+      const layout = await page.locator('.abb-inner').evaluate(el=>{
+        const [lead,terms,deal]=Array.from(el.children,n=>n.getBoundingClientRect());
+        return {beside:terms.right<=lead.left,sidePrice:deal.right<=terms.left,
+          below:deal.top>=terms.bottom,overflow:el.scrollWidth>el.clientWidth};
+      });
+      assert.deepEqual(layout,{beside:width>=640,sidePrice:width>=1000,below:width<1000,overflow:false});
+      await page.evaluate(()=>{
+        window.plans=[];
+        document.addEventListener('araf:subscribe',e=>window.plans.push(e.detail));
+      });
       if (width<600) {
         await page.evaluate(()=>{
-          const action=document.querySelector('.business-action').getBoundingClientRect();
+          const action=document.querySelector('.abb-deal').getBoundingClientRect();
           const contact=document.getElementById('arafWhatsapp').getBoundingClientRect();
           window.scrollBy({top:action.bottom-contact.bottom,behavior:'instant'});
         });
@@ -275,6 +280,14 @@ test('homepage business application reaches the order queue exactly once, includ
       const form = page.locator('#businessForm');
       const submit = form.locator('button[type=submit]');
       await start.click();
+      assert.deepEqual(await page.evaluate(()=>window.plans),[
+        {product:'araf-business',plan:'araf-business-monthly',price:399,currency:'SAR',period:'monthly'}
+      ]);
+      const terms = page.locator('#businessTerms');
+      assert.equal(await terms.isVisible(),false);
+      await page.locator('#businessTermsToggle').click();
+      assert.equal(await terms.locator('li:visible').count(),6);
+      await page.locator('#businessTermsToggle').click();
       assert.equal(await form.locator('input:required').count(),3);
       assert.equal(await form.locator('input[type=file]').count(),0);
       await page.fill('#businessName','صاحب الطلب');
@@ -286,7 +299,7 @@ test('homepage business application reaches the order queue exactly once, includ
       await start.click();
       assert.equal(await page.inputValue('#businessOrg'),company);
       await page.fill('#businessPhone','+٩٦٦ ٥٠ ١٢٣ ٤٥٦٧');
-      await form.locator('summary').click();
+      await form.locator('#businessOptional summary').click();
       await page.fill('#businessActivity','تجزئة');
       await page.fill('#businessEmail','test@example.com');
       await page.fill('#businessNotes','مراجعة عقد توريد');

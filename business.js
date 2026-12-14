@@ -2,29 +2,34 @@
 (() => {
   const byId = id => document.getElementById(id);
   const start = byId('businessStart');
-  const terms = byId('businessTerms');
-  const toggle = byId('businessTermsToggle');
+  const band = byId('araf-business-band');
+  const conditions = byId('businessConditions');
   const dialog = byId('businessDialog');
   const form = byId('businessForm');
   const success = byId('businessSuccess');
   const error = byId('businessError');
   const submit = form.querySelector('[type=submit]');
   const fields = form.querySelector('.business-fields');
-  const optional = form.querySelector('details');
+  const optional = byId('businessOptional');
   const viewport = window.visualViewport;
 
   document.querySelector('#wlPagesDropdown a[href="#business"]').addEventListener('click', () => {
     if (byId('wlMenuBtn').getAttribute('aria-expanded') === 'true') byId('wlMenuBtn').click();
   });
-  toggle.addEventListener('click', () => {
-    terms.hidden = !terms.hidden;
-    toggle.setAttribute('aria-expanded', String(!terms.hidden));
-  });
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    band.classList.add('abb-js');
+    const reveal = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.intersectionRatio >= 0.3)) return;
+      band.classList.add('abb-in');
+      reveal.disconnect();
+    }, {threshold:0.3});
+    reveal.observe(band);
+  }
 
   // Observe only the strip occupied by the fixed contact button, including safe-area insets.
   const contact = byId('arafWhatsapp');
   if (contact && 'IntersectionObserver' in window) {
-    const layout = start.closest('.business-layout');
+    const layout = band.querySelector('.abb-inner');
     let observer;
     function watchContact() {
       observer?.disconnect();
@@ -64,6 +69,11 @@
   if ('ResizeObserver' in window) new ResizeObserver(keepFieldVisible).observe(fields);
   fields.addEventListener('focusin', keepFieldVisible);
   start.addEventListener('click', () => {
+    const event = new CustomEvent('araf:subscribe', {
+      bubbles:true, cancelable:true,
+      detail:{product:'araf-business', plan:start.dataset.plan, price:399, currency:'SAR', period:'monthly'}
+    });
+    if (!start.dispatchEvent(event) || dialog.open) return;
     dialog.showModal();
     fitDialog();
     viewport?.addEventListener('resize', fitDialog);
@@ -76,6 +86,7 @@
       success.hidden = true;
       form.hidden = false;
       optional.open = false;
+      conditions.open = false;
       fields.scrollTop = 0;
     }
     start.focus({preventScroll:true});

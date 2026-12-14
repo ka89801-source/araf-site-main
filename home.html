@@ -2634,67 +2634,131 @@ appearance:none;
   }
 }  
     /* أعراف للأعمال */
-    #business{
-      max-width:560px;margin-block-start:64px;scroll-margin-block-start:56px;
-      color:var(--nv);text-align:start;
+    #business{margin-block-start:64px}
+    #business,.abb{scroll-margin-block-start:56px}
+    .abb{
+      --abb-ink:#16303D;
+      --abb-petrol:#1B3A4B;
+      --abb-teal:#4E7A8A;
+      --abb-gold:#9C7B45;
+      --abb-gold-soft:#C9A96E;
+      --abb-muted:#5D6C74;
+      --abb-paper:#FCFCFA;
+      --abb-rule:rgba(27,58,75,.12);
+      --abb-cta:#F3EEE4;
+      --abb-font:"IBM Plex Sans Arabic","Tajawal",system-ui,-apple-system,"Segoe UI",sans-serif;
+      display:block;color:var(--abb-ink);font-family:var(--abb-font);
+      direction:rtl;text-align:right;line-height:1.6;
+      -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
     }
-    .business-layout{display:grid;gap:20px;align-items:center}
-    .business-brand{color:var(--gdd);font:700 15px/1.5 'Tajawal',sans-serif}
-    #businessTitle{
-      font:800 clamp(22px,6.35vw,29px)/1.55 'Cairo',sans-serif;
-      margin-block:6px 8px;letter-spacing:-.35px;text-wrap:balance;
+    .abb *,.abb *::before,.abb *::after{box-sizing:border-box;margin:0;padding:0}
+    .abb .abb-inner{
+      max-width:1180px;margin-inline:auto;background:var(--abb-paper);
+      display:grid;grid-template-areas:"lead" "terms" "deal";
     }
-    #businessTitle em{font-style:normal;color:var(--tl);white-space:nowrap}
-    .business-intro{font-size:16px;line-height:1.75;color:var(--t2);max-width:45ch;text-wrap:pretty}
-    .business-includes,#businessTerms{
-      list-style:none;display:grid;gap:6px;font-size:15px;line-height:1.7;
+    .abb .abb-lead{grid-area:lead;padding:36px 24px 0}
+    .abb .abb-brand{font-size:13px;font-weight:600;color:var(--abb-gold)}
+    .abb .abb-brand span{font-weight:400;color:var(--abb-muted);margin-inline-start:10px}
+    .abb .abb-title{
+      font-family:inherit;margin-top:18px;font-size:clamp(25px,6.8vw,28px);
+      line-height:1.35;font-weight:600;letter-spacing:0;color:var(--abb-petrol);
     }
-    .business-includes li,#businessTerms li{position:relative;padding-inline-start:16px}
-    .business-includes li::before,#businessTerms li::before{
-      content:"";position:absolute;inset-inline-start:1px;top:.72em;
-      width:4px;height:4px;border-radius:50%;background:var(--gd);
+    .abb .abb-title span{color:var(--abb-teal);white-space:nowrap}
+    .abb .abb-desc{margin-top:8px;font-size:15.5px;color:var(--abb-muted)}
+    .abb .abb-terms{grid-area:terms;padding:26px 24px 32px}
+    .abb .abb-sentence{font-size:18.5px;line-height:1.9;font-weight:400;color:var(--abb-ink)}
+    .abb .abb-sentence em{
+      font-style:normal;font-weight:600;color:var(--abb-petrol);
+      text-decoration:underline;text-decoration-color:var(--abb-gold-soft);
+      text-decoration-thickness:1.5px;text-underline-offset:8px;
+      text-decoration-skip-ink:none;white-space:nowrap;
     }
-    .business-action{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-    .business-action p{color:var(--t2);font:500 14px/1.6 'Tajawal',sans-serif}
-    .business-action strong{color:var(--nv);font:700 16px/1.6 'Cairo',sans-serif}
-    .business-action b{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
-    #businessStart,#businessDialog .wl-btn{
+    .abb .abb-more{margin-top:10px;font-size:14.5px;color:var(--abb-muted)}
+    .abb .abb-deal{
+      grid-area:deal;background:var(--abb-petrol);color:#fff;padding:20px 24px;
+      display:grid;grid-template-columns:1fr auto;grid-template-areas:"price cta" "note cta";
+      align-items:center;column-gap:16px;row-gap:2px;
+    }
+    .abb .abb-price{grid-area:price;display:flex;align-items:baseline;gap:7px}
+    .abb .abb-price strong{
+      font-size:27px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums lining-nums;
+    }
+    .abb .abb-price span{font-size:13.5px;color:rgba(255,255,255,.72)}
+    .abb .abb-note{grid-area:note;font-size:12.5px;color:rgba(255,255,255,.55)}
+    .abb .abb-cta{
+      grid-area:cta;appearance:none;-webkit-appearance:none;border:0;
+      font:inherit;font-size:15px;font-weight:600;line-height:1;
+      color:var(--abb-petrol);background:var(--abb-cta);
+      padding:14px 20px;border-radius:6px;cursor:pointer;
+      display:inline-flex;align-items:center;justify-content:center;gap:10px;
+      white-space:nowrap;transition:background-color .2s ease,transform .2s ease;
+    }
+    .abb .abb-cta span{display:inline-block;transition:transform .25s ease}
+    .abb .abb-cta:hover{background:#fff}
+    .abb .abb-cta:hover span{transform:translateX(-3px)}
+    .abb .abb-cta:active{transform:translateY(1px)}
+    .abb .abb-cta:focus-visible{outline:2px solid var(--abb-gold-soft);outline-offset:3px}
+    .abb.abb-js .abb-sentence em{text-decoration-color:transparent;transition:text-decoration-color .8s ease}
+    .abb.abb-js.abb-in .abb-sentence em{text-decoration-color:var(--abb-gold-soft)}
+    @media(max-width:359px){
+      .abb .abb-deal{padding-inline:16px;column-gap:10px}
+      .abb .abb-cta{padding-inline:14px;gap:6px}
+    }
+    @media(min-width:640px){
+      #business{padding-inline:24px}
+      .abb .abb-inner{
+        border:1px solid var(--abb-rule);border-radius:10px;overflow:hidden;
+        grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+        grid-template-areas:"lead terms" "deal deal";
+      }
+      .abb .abb-lead{padding:36px 32px 32px}
+      .abb .abb-terms{padding:36px 8px 32px 32px;align-self:center}
+      .abb .abb-deal{padding:20px 32px}
+    }
+    @media(min-width:1000px){
+      #business{margin-block-start:88px}
+      #business,.abb{scroll-margin-block-start:88px}
+      .abb .abb-inner{
+        grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) 280px;
+        grid-template-areas:"lead terms deal";
+      }
+      .abb .abb-lead{padding:44px 44px 44px 24px;align-self:center}
+      .abb .abb-title{font-size:29px}
+      .abb .abb-terms{padding:44px 12px 44px 40px}
+      .abb .abb-sentence{font-size:19px}
+      .abb .abb-deal{
+        padding:36px 32px;grid-template-columns:1fr;grid-template-areas:"price" "note" "cta";
+        align-content:center;row-gap:4px;
+      }
+      .abb .abb-price strong{font-size:34px}
+      .abb .abb-cta{margin-top:22px;width:100%;padding:15px 20px}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .abb *,.abb.abb-js .abb-sentence em{transition:none!important;transform:none!important}
+      .abb.abb-js .abb-sentence em{text-decoration-color:var(--abb-gold-soft)}
+    }
+
+    #businessTerms{
+      display:grid;gap:8px;color:var(--t2);font-size:14px;line-height:1.7;padding-inline-start:18px;
+    }
+    #businessTerms li::marker{color:var(--gd)}
+    #businessDialog .wl-btn{
       width:auto;min-height:46px;padding:10px 24px;font:700 15px/1.65 'Cairo',sans-serif;
       box-shadow:none;transform:none;color:#fff;
     }
-    #businessTermsToggle,.business-fields summary{
+    .business-fields summary{
       display:inline-flex;align-items:center;gap:8px;min-height:44px;
       background:none;border:0;cursor:pointer;color:var(--t2);font:500 14px/1.6 'Tajawal',sans-serif;
     }
-    #businessTermsToggle{justify-self:start;margin-block:-14px -10px}
-    #businessTermsToggle:hover,.business-fields summary:hover{color:var(--nv)}
-    #businessTermsToggle::after,.business-fields summary::after{
+    .business-fields summary:hover{color:var(--nv)}
+    .business-fields summary::after{
       content:'';width:6px;height:6px;border:solid currentColor;border-width:0 0 1.5px 1.5px;
       transform:translateY(-2px) rotate(-45deg);
     }
-    #businessTermsToggle[aria-expanded=true]::after,.business-fields details[open] summary::after{
-      transform:translateY(2px) rotate(135deg);
-    }
-    #businessTerms{grid-column:1/-1;color:var(--t2);font-size:14px;gap:8px}
-    #businessTerms[hidden]{display:none}
-    #business button:focus-visible,#businessDialog :is(button,summary):focus-visible{
-      outline:2px solid var(--tl);outline-offset:4px;
-    }
-    @media(max-width:359px){
-      #businessStart{padding-inline:16px;font-size:14px}
-      .business-action p{font-size:13px}
-      .business-action strong{font-size:15px}
-      .business-includes{font-size:14px}
-    }
-    @media(min-width:760px){
-      #business{max-width:1000px;margin-block-start:88px;scroll-margin-block-start:88px}
-      .business-layout{grid-template-columns:1.15fr 1fr;column-gap:clamp(40px,8vw,120px);row-gap:20px}
-      #businessTitle{font-size:clamp(26px,3.05vw,34px)}
-      .business-includes{grid-column:2;grid-row:1/3;align-self:center;gap:10px;font-size:16px}
-      .business-action{grid-column:1;grid-row:2;justify-content:start;gap:28px}
-      #businessTermsToggle{grid-column:2;grid-row:3;margin-block:-24px -8px;padding-inline:16px}
-      #businessTerms{grid-template-columns:1fr 1fr;column-gap:42px}
-    }
+    .business-fields details[open] summary::after{transform:translateY(2px) rotate(135deg)}
+    #businessDialog :is(button,summary):focus-visible{outline:2px solid var(--tl);outline-offset:4px}
+    .business-extras{display:flex;justify-content:space-between;flex-wrap:wrap;column-gap:10px}
+    .business-extras details[open]{flex-basis:100%;min-width:0}
     /* تُحجب أداة التواصل فقط عند تقاطعها مع نص العرض أو أزراره. */
     .araf-whatsapp.business-overlap{visibility:hidden;pointer-events:none}
     .araf-whatsapp.business-near .araf-whatsapp-hint{visibility:hidden;opacity:0;transition:none}
@@ -3274,35 +3338,29 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </section>
 
   <!-- أعراف للأعمال -->
-  <section class="wl-container" id="business" aria-labelledby="businessBrand businessTitle">
-    <div class="business-layout wl-reveal">
-      <div>
-        <p class="business-brand" id="businessBrand">أعراف للأعمال</p>
-        <h2 id="businessTitle">مستشارك القانوني، <em>كل شهر.</em></h2>
-        <p class="business-intro">دعم قانوني لشركتك أو منشأتك أو متجرك، باشتراك شهري ثابت دون التزام سنوي.</p>
+  <div id="business">
+    <section class="abb" id="araf-business-band" dir="rtl" lang="ar" aria-labelledby="abb-title">
+      <div class="abb-inner">
+        <div class="abb-lead">
+          <p class="abb-brand">أعراف للأعمال<span>اشتراك شهري</span></p>
+          <h2 class="abb-title" id="abb-title">مستشارك القانوني، <span>كل شهر.</span></h2>
+          <p class="abb-desc">دعم قانوني لشركتك أو منشأتك أو متجرك.</p>
+        </div>
+        <div class="abb-terms">
+          <p class="abb-sentence">
+            كل شهر تحصل على <em>4 استشارات</em> قانونية، و<em>مراجعة عقدين</em>، و<em>صياغة خطاب</em> قانوني واحد.
+          </p>
+          <p class="abb-more">مع أولوية في تنفيذ طلباتك، وخصم 15% على الخدمات الإضافية.</p>
+        </div>
+        <div class="abb-deal">
+          <p class="abb-price"><strong>399</strong><span>ريالًا شهريًا</span></p>
+          <p class="abb-note">دون التزام سنوي</p>
+          <button type="button" class="abb-cta" id="businessStart" data-araf-subscribe data-plan="araf-business-monthly"
+                  aria-haspopup="dialog" aria-controls="businessDialog">اطلب الاشتراك <span aria-hidden="true">←</span></button>
+        </div>
       </div>
-      <ul class="business-includes" aria-label="مزايا الاشتراك الشهري">
-        <li>أربع استشارات قانونية</li>
-        <li>مراجعة عقدين</li>
-        <li>صياغة خطاب قانوني واحد</li>
-        <li>أولوية تنفيذ الطلبات القانونية</li>
-        <li>خصم <bdi>15%</bdi> على الخدمات القانونية الإضافية</li>
-      </ul>
-      <div class="business-action">
-        <p><strong><b>399</b> ريالًا</strong> / شهريًا</p>
-        <button type="button" class="wl-btn wl-btn-navy" id="businessStart" aria-haspopup="dialog" aria-controls="businessDialog">اطلب الاشتراك</button>
-      </div>
-      <button type="button" id="businessTermsToggle" aria-expanded="false" aria-controls="businessTerms">شروط الاشتراك</button>
-      <ul id="businessTerms" hidden>
-        <li>مدة كل استشارة 20 دقيقة كحد أقصى.</li>
-        <li>تشمل المراجعة العقود التي لا تتجاوز خمس صفحات لكل عقد.</li>
-        <li>تقتصر الخدمات على الأعمال القانونية الخاصة بالمنشأة المشتركة.</li>
-        <li>لا تشمل الباقة الترافع أو التمثيل القضائي أو صياغة العقود الكاملة.</li>
-        <li>لا تُرحّل الخدمات غير المستخدمة إلى الشهر التالي.</li>
-        <li>تُسدّد قيمة الاشتراك مقدمًا عن كل شهر.</li>
-      </ul>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <!-- ================= اختر مسارك ================= -->
   <section class="wl-section" id="paths">
@@ -3760,21 +3818,34 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <label for="businessPhone">رقم الجوال</label>
           <input id="businessPhone" name="customer_phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" autocomplete="tel" required maxlength="22" enterkeyhint="done">
         </div>
-        <details>
-          <summary>تفاصيل اختيارية</summary>
-          <div class="home-order-field">
-            <label for="businessActivity">نوع النشاط التجاري</label>
-            <input id="businessActivity" name="activity" maxlength="120">
-          </div>
-          <div class="home-order-field">
-            <label for="businessEmail">البريد الإلكتروني</label>
-            <input id="businessEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="email" maxlength="254">
-          </div>
-          <div class="home-order-field">
-            <label for="businessNotes">ملاحظات</label>
-            <textarea id="businessNotes" name="notes" rows="2" maxlength="1500"></textarea>
-          </div>
-        </details>
+        <div class="business-extras">
+          <details id="businessOptional">
+            <summary>تفاصيل اختيارية</summary>
+            <div class="home-order-field">
+              <label for="businessActivity">نوع النشاط التجاري</label>
+              <input id="businessActivity" name="activity" maxlength="120">
+            </div>
+            <div class="home-order-field">
+              <label for="businessEmail">البريد الإلكتروني</label>
+              <input id="businessEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="email" maxlength="254">
+            </div>
+            <div class="home-order-field">
+              <label for="businessNotes">ملاحظات</label>
+              <textarea id="businessNotes" name="notes" rows="2" maxlength="1500"></textarea>
+            </div>
+          </details>
+          <details id="businessConditions">
+            <summary id="businessTermsToggle">شروط الاشتراك</summary>
+            <ul id="businessTerms">
+              <li>مدة كل استشارة 20 دقيقة كحد أقصى.</li>
+              <li>تشمل المراجعة العقود التي لا تتجاوز خمس صفحات لكل عقد.</li>
+              <li>تقتصر الخدمات على الأعمال القانونية الخاصة بالمنشأة المشتركة.</li>
+              <li>لا تشمل الباقة الترافع أو التمثيل القضائي أو صياغة العقود الكاملة.</li>
+              <li>لا تُرحّل الخدمات غير المستخدمة إلى الشهر التالي.</li>
+              <li>تُسدّد قيمة الاشتراك مقدمًا عن كل شهر.</li>
+            </ul>
+          </details>
+        </div>
       </div>
       <footer>
         <p role="alert" id="businessError"></p>
