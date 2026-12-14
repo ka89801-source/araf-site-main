@@ -3,6 +3,7 @@
   const byId = id => document.getElementById(id);
   const start = byId('businessStart');
   const band = byId('araf-business-band');
+  const monthlyPrice = Number(band.querySelector('.abb-price strong').textContent);
   const conditions = byId('businessConditions');
   const dialog = byId('businessDialog');
   const form = byId('businessForm');
@@ -71,7 +72,7 @@
   start.addEventListener('click', () => {
     const event = new CustomEvent('araf:subscribe', {
       bubbles:true, cancelable:true,
-      detail:{product:'araf-business', plan:start.dataset.plan, price:399, currency:'SAR', period:'monthly'}
+      detail:{product:'araf-business', plan:start.dataset.plan, price:monthlyPrice, currency:'SAR', period:'monthly'}
     });
     if (!start.dispatchEvent(event) || dialog.open) return;
     dialog.showModal();
@@ -135,7 +136,7 @@
     error.textContent = '';
     try {
       const response = await AarafIntake.submit('/api/create-service-request', {
-        ...values, service_name:'طلب اشتراك أعراف للأعمال'
+        ...values, service_name:'طلب اشتراك أعراف للأعمال', price:monthlyPrice
       }, [], submit, {reuseReceipt:true});
       const result = await response.json();
       if (!response.ok || !result.success || !result.request?.id) {

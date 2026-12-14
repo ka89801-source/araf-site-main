@@ -218,8 +218,15 @@ test('business requests validate contact data and ignore client-supplied price a
   assert.equal(b.code,200);
   assert.equal(a.data.request.id,b.data.request.id);
   const saved = await db.query('select service_type,price,status,payment_status,source,details from service_requests where id=$1',[a.data.request.id]);
-  assert.deepEqual(saved.rows,[{service_type:businessName,price:399,status:'new',payment_status:'manual_pending',
-    source:'home_business_subscription',details:'اسم المنشأة: متجر تجريبي'}]);
+  assert.equal(saved.rows.length,1);
+  const {details,...record} = saved.rows[0];
+  assert.deepEqual(record,{service_type:businessName,price:500,status:'new',payment_status:'manual_pending',
+    source:'home_business_subscription'});
+  assert.match(details,/^اسم المنشأة: متجر تجريبي\n/);
+  assert.match(details,/3 أشهر، 500 ريال شهريًا، الإجمالي 1500 ريال/);
+  for (const term of ['ثلاث استشارات','عقدين أو وثيقتين','اعتراضين كحد أقصى','المتعثرين','15%','شروط الإنهاء','اعتماد الحد الشهري']) {
+    assert.ok(details.includes(term));
+  }
 });
 
 test('homepage business application reaches the order queue exactly once, including a lost response and retry', {
@@ -252,16 +259,22 @@ test('homepage business application reaches the order queue exactly once, includ
       await page.locator('#wlPagesDropdown a[href="#business"]').click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       const start = page.getByRole('button',{name:'اطلب الاشتراك',exact:true});
-      assert.equal(await page.locator('#abb-title').textContent(),'مستشارك القانوني، كل شهر.');
-      assert.deepEqual(await page.locator('.abb-sentence em').allTextContents(),
-        ['4 استشارات','مراجعة عقدين','صياغة خطاب']);
-      assert.equal(await page.locator('.abb-price strong').innerText(),'399');
+      assert.equal(await page.locator('#abb-title').textContent(),'أدر أعمالك، ودع الأمور القانونية لنا.');
+      assert.deepEqual(await page.locator('.abb-benefits h3').allTextContents(),[
+        'اتخذ قراراتك بثقة.','وقّع عقودك وأنت مطمئن.','لا تدع مستحقاتك تضيع.','دافع عن منشأتك أمام المخالفات الحكومية.'
+      ]);
+      const offer = await page.locator('.abb-inner').innerText();
+      assert.doesNotMatch(offer,/أشهر|1,?500|التزام سنوي/);
+      for (const term of ['ثلاث استشارات','عقدين أو وثيقتين','عملائك المتعثرين','اعتراضين شهريًا','15%']) {
+        assert.ok(offer.includes(term));
+      }
+      assert.equal(await page.locator('.abb-price strong').innerText(),'500');
       const layout = await page.locator('.abb-inner').evaluate(el=>{
         const [lead,terms,deal]=Array.from(el.children,n=>n.getBoundingClientRect());
         return {beside:terms.right<=lead.left,sidePrice:deal.right<=terms.left,
           below:deal.top>=terms.bottom,overflow:el.scrollWidth>el.clientWidth};
       });
-      assert.deepEqual(layout,{beside:width>=640,sidePrice:width>=1000,below:width<1000,overflow:false});
+      assert.deepEqual(layout,{beside:width>=1000,sidePrice:width>=1000,below:width<1000,overflow:false});
       await page.evaluate(()=>{
         window.plans=[];
         document.addEventListener('araf:subscribe',e=>window.plans.push(e.detail));
@@ -274,19 +287,22 @@ test('homepage business application reaches the order queue exactly once, includ
         });
         const contact=page.locator('#arafWhatsapp');
         await contact.waitFor({state:'hidden'});
-        await page.locator('#business').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+        await page.locator('.abb-deal').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
         await contact.waitFor({state:'visible'});
       }
       const form = page.locator('#businessForm');
       const submit = form.locator('button[type=submit]');
       await start.click();
       assert.deepEqual(await page.evaluate(()=>window.plans),[
-        {product:'araf-business',plan:'araf-business-monthly',price:399,currency:'SAR',period:'monthly'}
+        {product:'araf-business',plan:'araf-business-monthly',price:500,currency:'SAR',period:'monthly'}
       ]);
+      assert.match(await form.locator('#businessCost').innerText(),/500 ريال شهريًا لمدة ثلاثة أشهر، بإجمالي 1,500 ريال/);
+      assert.match(await form.locator('#businessNote').innerText(),/شروط الإنهاء قبل التعاقد والدفع/);
       const terms = page.locator('#businessTerms');
       assert.equal(await terms.isVisible(),false);
       await page.locator('#businessTermsToggle').click();
-      assert.equal(await terms.locator('li:visible').count(),6);
+      assert.equal(await terms.locator('li:visible').count(),7);
+      assert.match(await terms.innerText(),/الحدّ الشهري.*قبل التعاقد/);
       await page.locator('#businessTermsToggle').click();
       assert.equal(await form.locator('input:required').count(),3);
       assert.equal(await form.locator('input[type=file]').count(),0);
@@ -330,7 +346,9 @@ test('homepage business application reaches the order queue exactly once, includ
       const row=rows[0];
       assert.equal(row.customer_name,'صاحب الطلب');
       assert.equal(row.customer_phone,'0501234567');
-      assert.equal(row.price,399);
+      assert.equal(requests[0].price,500);
+      assert.equal(row.price,500);
+      assert.match(row.details,/3 أشهر، 500 ريال شهريًا، الإجمالي 1500 ريال/);
       assert.equal(row.source,'home_business_subscription');
       assert.equal(row.status,'new');
       assert.equal(row.payment_status,'manual_pending');
@@ -355,7 +373,7 @@ test('homepage business application reaches the order queue exactly once, includ
         }
         assert.equal(requests[2].submission_id,requests[3].submission_id);
         assert.equal(posts,beforePosts+2);
-        const minimal = await db.query('select details from service_requests where details=$1',['اسم المنشأة: منشأة بلا إضافات']);
+        const minimal = await db.query('select details from service_requests where details like $1',['اسم المنشأة: منشأة بلا إضافات\n%']);
         assert.equal(minimal.rows.length,1);
       }
       assert.deepEqual(errors,[]);

@@ -2660,31 +2660,30 @@ appearance:none;
     .abb .abb-brand{font-size:13px;font-weight:600;color:var(--abb-gold)}
     .abb .abb-brand span{font-weight:400;color:var(--abb-muted);margin-inline-start:10px}
     .abb .abb-title{
-      font-family:inherit;margin-top:18px;font-size:clamp(25px,6.8vw,28px);
+      font-family:inherit;margin-top:12px;font-size:clamp(24px,6.5vw,28px);text-wrap:balance;
       line-height:1.35;font-weight:600;letter-spacing:0;color:var(--abb-petrol);
     }
-    .abb .abb-title span{color:var(--abb-teal);white-space:nowrap}
+    .abb .abb-title span{color:var(--abb-teal)}
     .abb .abb-desc{margin-top:8px;font-size:15.5px;color:var(--abb-muted)}
-    .abb .abb-terms{grid-area:terms;padding:26px 24px 32px}
-    .abb .abb-sentence{font-size:18.5px;line-height:1.9;font-weight:400;color:var(--abb-ink)}
-    .abb .abb-sentence em{
-      font-style:normal;font-weight:600;color:var(--abb-petrol);
+    .abb .abb-terms{grid-area:terms;padding:22px 24px 26px}
+    .abb .abb-benefits{list-style:none;display:grid;gap:16px 28px}
+    .abb .abb-benefits h3{
+      font:600 16.5px/1.6 var(--abb-font);color:var(--abb-petrol);text-wrap:balance;
       text-decoration:underline;text-decoration-color:var(--abb-gold-soft);
-      text-decoration-thickness:1.5px;text-underline-offset:8px;
-      text-decoration-skip-ink:none;white-space:nowrap;
+      text-decoration-thickness:1.5px;text-underline-offset:5px;text-decoration-skip-ink:none;
     }
-    .abb .abb-more{margin-top:10px;font-size:14.5px;color:var(--abb-muted)}
+    .abb .abb-benefits p{margin-top:6px;font-size:14.5px;line-height:1.65;text-wrap:pretty}
+    .abb .abb-more{margin-top:16px;font-size:14.5px;font-weight:500;color:var(--abb-teal);text-wrap:pretty}
     .abb .abb-deal{
       grid-area:deal;background:var(--abb-petrol);color:#fff;padding:20px 24px;
-      display:grid;grid-template-columns:1fr auto;grid-template-areas:"price cta" "note cta";
-      align-items:center;column-gap:16px;row-gap:2px;
+      display:grid;grid-template-columns:1fr auto;grid-template-areas:"price cta";
+      align-items:center;column-gap:16px;
     }
     .abb .abb-price{grid-area:price;display:flex;align-items:baseline;gap:7px}
     .abb .abb-price strong{
       font-size:27px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums lining-nums;
     }
     .abb .abb-price span{font-size:13.5px;color:rgba(255,255,255,.72)}
-    .abb .abb-note{grid-area:note;font-size:12.5px;color:rgba(255,255,255,.55)}
     .abb .abb-cta{
       grid-area:cta;appearance:none;-webkit-appearance:none;border:0;
       font:inherit;font-size:15px;font-weight:600;line-height:1;
@@ -2698,9 +2697,15 @@ appearance:none;
     .abb .abb-cta:hover span{transform:translateX(-3px)}
     .abb .abb-cta:active{transform:translateY(1px)}
     .abb .abb-cta:focus-visible{outline:2px solid var(--abb-gold-soft);outline-offset:3px}
-    .abb.abb-js .abb-sentence em{text-decoration-color:transparent;transition:text-decoration-color .8s ease}
-    .abb.abb-js.abb-in .abb-sentence em{text-decoration-color:var(--abb-gold-soft)}
+    .abb.abb-js .abb-benefits h3{text-decoration-color:transparent;transition:text-decoration-color .8s ease}
+    .abb.abb-js.abb-in .abb-benefits h3{text-decoration-color:var(--abb-gold-soft)}
+    @media(max-width:639px){
+      .abb .abb-lead{padding-top:26px}
+      .abb .abb-terms{padding-block:18px 22px}
+      .abb .abb-benefits{gap:14px}
+    }
     @media(max-width:359px){
+      .abb .abb-lead,.abb .abb-terms{padding-inline:16px}
       .abb .abb-deal{padding-inline:16px;column-gap:10px}
       .abb .abb-cta{padding-inline:14px;gap:6px}
     }
@@ -2708,34 +2713,32 @@ appearance:none;
       #business{padding-inline:24px}
       .abb .abb-inner{
         border:1px solid var(--abb-rule);border-radius:10px;overflow:hidden;
-        grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
-        grid-template-areas:"lead terms" "deal deal";
       }
-      .abb .abb-lead{padding:36px 32px 32px}
-      .abb .abb-terms{padding:36px 8px 32px 32px;align-self:center}
+      .abb .abb-lead{padding:28px 32px 0}
+      .abb .abb-terms{padding:24px 32px 28px}
+      .abb .abb-benefits{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}
       .abb .abb-deal{padding:20px 32px}
     }
     @media(min-width:1000px){
       #business{margin-block-start:88px}
       #business,.abb{scroll-margin-block-start:88px}
       .abb .abb-inner{
-        grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) 280px;
+        grid-template-columns:minmax(0,1fr) minmax(0,2fr) clamp(210px,19vw,248px);
         grid-template-areas:"lead terms deal";
       }
-      .abb .abb-lead{padding:44px 44px 44px 24px;align-self:center}
-      .abb .abb-title{font-size:29px}
-      .abb .abb-terms{padding:44px 12px 44px 40px}
-      .abb .abb-sentence{font-size:19px}
+      .abb .abb-lead{padding:32px clamp(24px,3vw,40px) 32px 16px;align-self:center}
+      .abb .abb-title{font-size:clamp(24px,2.2vw,29px)}
+      .abb .abb-terms{padding:30px 12px 30px 28px}
       .abb .abb-deal{
-        padding:36px 32px;grid-template-columns:1fr;grid-template-areas:"price" "note" "cta";
-        align-content:center;row-gap:4px;
+        padding:32px 24px;grid-template-columns:1fr;grid-template-areas:"price" "cta";
+        align-content:center;
       }
       .abb .abb-price strong{font-size:34px}
       .abb .abb-cta{margin-top:22px;width:100%;padding:15px 20px}
     }
     @media(prefers-reduced-motion:reduce){
-      .abb *,.abb.abb-js .abb-sentence em{transition:none!important;transform:none!important}
-      .abb.abb-js .abb-sentence em{text-decoration-color:var(--abb-gold-soft)}
+      .abb *,.abb.abb-js .abb-benefits h3{transition:none!important;transform:none!important}
+      .abb.abb-js .abb-benefits h3{text-decoration-color:var(--abb-gold-soft)}
     }
 
     #businessTerms{
@@ -2782,6 +2785,8 @@ appearance:none;
     }
     #businessForm:not([hidden]){display:flex;flex-direction:column;min-height:0}
     .business-fields,#businessSuccess{overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px;padding-inline:var(--gutter)}
+    #businessCost{font-size:15px;line-height:1.65;margin:4px 0 6px}
+    #businessCost strong{white-space:nowrap}
     #businessNote{color:var(--t2);font-size:14px;line-height:1.65;text-wrap:pretty}
     .business-fields .home-order-field{margin-block-start:13px}
     .business-fields label{font-size:14px;line-height:1.6;margin-bottom:4px}
@@ -3343,18 +3348,32 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div class="abb-inner">
         <div class="abb-lead">
           <p class="abb-brand">أعراف للأعمال<span>اشتراك شهري</span></p>
-          <h2 class="abb-title" id="abb-title">مستشارك القانوني، <span>كل شهر.</span></h2>
-          <p class="abb-desc">دعم قانوني لشركتك أو منشأتك أو متجرك.</p>
+          <h2 class="abb-title" id="abb-title">أدر أعمالك، <span>ودع الأمور القانونية لنا.</span></h2>
+          <p class="abb-desc">من مشكلات العملاء والموظفين والعقود، إلى المستحقات المتأخرة والمخالفات الحكومية.</p>
         </div>
         <div class="abb-terms">
-          <p class="abb-sentence">
-            كل شهر تحصل على <em>4 استشارات</em> قانونية، و<em>مراجعة عقدين</em>، و<em>صياغة خطاب</em> قانوني واحد.
-          </p>
-          <p class="abb-more">مع أولوية في تنفيذ طلباتك، وخصم 15% على الخدمات الإضافية.</p>
+          <ul class="abb-benefits">
+            <li>
+              <h3>اتخذ قراراتك بثقة.</h3>
+              <p>ثلاث استشارات قانونية شهريًا، تختص بشؤون منشأتك وتحدياتها القانونية.</p>
+            </li>
+            <li>
+              <h3>وقّع عقودك وأنت مطمئن.</h3>
+              <p>مراجعة عقدين أو وثيقتين قانونيتين شهريًا، لحماية حقوق منشأتك والحد من المخاطر التعاقدية.</p>
+            </li>
+            <li>
+              <h3>لا تدع مستحقاتك تضيع.</h3>
+              <p>التواصل مع عملائك المتعثرين وإعداد المطالبات المالية والخطابات والإنذارات القانونية من خلال المحامي المسؤول عن منشأتك.</p>
+            </li>
+            <li>
+              <h3>دافع عن منشأتك أمام المخالفات الحكومية.</h3>
+              <p>دراسة المخالفات الحكومية الصادرة بحق منشأتك وإعداد الاعتراضات عليها، بحد أقصى اعتراضين شهريًا.</p>
+            </li>
+          </ul>
+          <p class="abb-more">أولوية تنفيذ الطلبات القانونية، وخصم <bdi>15%</bdi> على الخدمات القانونية الإضافية.</p>
         </div>
         <div class="abb-deal">
-          <p class="abb-price"><strong>399</strong><span>ريالًا شهريًا</span></p>
-          <p class="abb-note">دون التزام سنوي</p>
+          <p class="abb-price"><strong>500</strong><span>ريال شهريًا</span></p>
           <button type="button" class="abb-cta" id="businessStart" data-araf-subscribe data-plan="araf-business-monthly"
                   aria-haspopup="dialog" aria-controls="businessDialog">اطلب الاشتراك <span aria-hidden="true">←</span></button>
         </div>
@@ -3805,7 +3824,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </header>
     <form id="businessForm" method="dialog">
       <div class="business-fields">
-        <p id="businessNote">سنتواصل معك لإتمام الاشتراك. لا يلزم الدفع الآن.</p>
+        <p id="businessCost"><strong>500 ريال شهريًا</strong> لمدة ثلاثة أشهر، بإجمالي <strong>1,500 ريال</strong>.</p>
+        <p id="businessNote">إرسال الطلب لا يُبرم عقدًا ولا يُفعّل الاشتراك. سيتواصل معك فريق أعراف لتوضيح شروط الإنهاء قبل التعاقد والدفع.</p>
         <div class="home-order-field">
           <label for="businessName">اسم مقدم الطلب</label>
           <input id="businessName" name="customer_name" autocomplete="name" required maxlength="120" enterkeyhint="next">
@@ -3841,6 +3861,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <li>تشمل المراجعة العقود التي لا تتجاوز خمس صفحات لكل عقد.</li>
               <li>تقتصر الخدمات على الأعمال القانونية الخاصة بالمنشأة المشتركة.</li>
               <li>لا تشمل الباقة الترافع أو التمثيل القضائي أو صياغة العقود الكاملة.</li>
+              <li>نوضّح لك الحدّ الشهري للمطالبات المالية والتواصل مع العملاء المتعثرين بعد اعتماده وقبل التعاقد.</li>
               <li>لا تُرحّل الخدمات غير المستخدمة إلى الشهر التالي.</li>
               <li>تُسدّد قيمة الاشتراك مقدمًا عن كل شهر.</li>
             </ul>
@@ -3853,7 +3874,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </footer>
     </form>
     <div id="businessSuccess" hidden role="status" tabindex="-1">
-      <p>تم استلام طلب اشتراكك بنجاح، وسيتواصل معك فريق أعراف قريبًا لاستكمال الإجراءات.</p>
+      <p>استلمنا طلبك بنجاح. سيتواصل معك فريق أعراف لتوضيح التفاصيل واستكمال التعاقد قبل تفعيل الاشتراك.</p>
       <button type="button" class="wl-btn wl-btn-navy">إغلاق</button>
     </div>
   </dialog>
