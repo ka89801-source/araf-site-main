@@ -11,16 +11,20 @@ const usage = [];
 const pending = new Map(), reuse = new Map();
 let blockedUntil = 0;
 
-function endpoint() {
-  if (process.env.VERCEL_ENV === 'production') return null;
+// Keep the reason actionable without returning any part of the credential.
+function configuration() {
+  if (process.env.VERCEL_ENV === 'production') return 'disabled';
   const raw = process.env.MANTUQ_MCP_URL?.trim();
-  if (!raw || raw.length > 4096) return null;
+  if (!raw) return 'absent';
+  if (raw.length > 4096 || /\s/.test(raw)) return 'invalid-format';
   try {
     const u = new URL(raw);
-    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hash ||
-        !/^(?:[a-z0-9-]+\.)*mantuq\.net$/i.test(u.hostname)) return null;
-    return raw;
-  } catch { return null; }
+    if (u.protocol !== 'https:') return 'invalid-protocol';
+    if (u.username || u.password || u.port || u.hash) return 'invalid-components';
+    if (u.hostname === 'api.example.com') return 'example';
+    if (!/^(?:[a-z0-9-]+\.)*mantuq\.net$/i.test(u.hostname)) return 'unapproved-host';
+    return 'configured';
+  } catch { return 'invalid-format'; }
 }
 
 // Keep the URL out of all public payloads, including errors and unexpected tool echoes.
@@ -109,8 +113,8 @@ async function run({url,scope,topics,model,signal,domains,invoke,metrics,article
 
 async function research(options) {
   const {metrics,scope,signal} = options;
-  const url = endpoint();
-  if (!url) return empty('disabled');
+  if (configuration() !== 'configured') return empty('disabled');
+  const url = process.env.MANTUQ_MCP_URL.trim();
   if (!['statutes','judgments','both'].includes(scope)) return empty('skipped');
   const topics = [...new Set(options.topics)].slice(0,5);
   if (!topics.length) return empty('no_topics');
@@ -141,4 +145,4 @@ async function research(options) {
   }
 }
 
-module.exports = {research,configured:()=>!!endpoint(),containsSecret};
+module.exports = {research,configuration,configured:()=>configuration()==='configured',containsSecret};

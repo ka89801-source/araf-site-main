@@ -522,7 +522,7 @@ async function responseAPI(params, signal, onSearch, metrics) {
 
       if (
         response.status === 402 ||
-        /quota|billing|credits/i.test(code) || /quota|billing|credits/i.test(errorType)
+        /quota|billing|credits|credit_balance_exhausted|spend_limit_exceeded|usage_limit_exceeded/i.test(code) || /quota|billing|credits/i.test(errorType)
       ) {
         throw new ApiError(
           503,
@@ -1059,7 +1059,7 @@ module.exports = async function handler(req, res) {
   // endpoint values, tool arguments, documents, or case data in diagnostic headers.
   function previewStatus() {
     if (process.env.VERCEL_ENV !== 'preview' || stream || req.headers['x-aaraf-check'] !== 'research') return;
-    const config = mantuq.configured() ? 'configured' : process.env.MANTUQ_MCP_URL ? 'invalid' : 'absent';
+    const config = mantuq.configuration();
     const research = metrics.mantuq;
     res.setHeader('X-Aaraf-Research', [
       config, research?.state || 'not-started', 'observed='+ (research?.observed || 0),

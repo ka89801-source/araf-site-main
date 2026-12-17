@@ -203,6 +203,23 @@ test('a retrieved article can independently match the official document',async()
   assert.equal(checked.citations[0].url,url);
 });
 
+test('preview reports only the category of a rejected endpoint and never sends it to OpenAI',async t=>{
+  const {run,calls,secret}=setup(t,{headers:{'x-aaraf-check':'research'}});
+  for (const [url,category] of [
+    [secret.replace('mantuq.net','api.example.com'),'example'],
+    [secret.replace('.net/','.net.invalid/'),'unapproved-host'],
+    [secret.replace('https:', 'http:'),'invalid-protocol'],
+    [secret+'#fragment','invalid-components'],
+    ['URL '+secret,'invalid-format']
+  ]) {
+    process.env.MANTUQ_MCP_URL=url;
+    const response=await run();
+    assert.equal(response.headers['X-Aaraf-Research'].split(';')[0],category);
+    assert.equal(response.value.kind,'answer');
+  }
+  assert.ok(calls.every(c=>c.text.format.name!=='aaraf_mantuq'));
+});
+
 test('opt-in preview check distinguishes setup from tool use and omits secrets',async t=>{
   const config={headers:{'x-aaraf-check':'research'}};
   const {run}=setup(t,config);
