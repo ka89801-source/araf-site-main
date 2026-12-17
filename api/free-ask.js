@@ -506,6 +506,7 @@ async function responseAPI(params, signal, onSearch, metrics) {
     }
     if (!response.ok) {
       const code = String(data?.error?.code || '');
+      const errorType = String(data?.error?.type || '');
 
       if (
         response.status === 401 ||
@@ -521,7 +522,7 @@ async function responseAPI(params, signal, onSearch, metrics) {
 
       if (
         response.status === 402 ||
-        /quota|billing|credits/i.test(code)
+        /quota|billing|credits/i.test(code) || /quota|billing|credits/i.test(errorType)
       ) {
         throw new ApiError(
           503,
@@ -531,6 +532,12 @@ async function responseAPI(params, signal, onSearch, metrics) {
       }
 
       if (response.status === 429) {
+        if (metrics) {
+          const detail = String(data?.error?.message || '');
+          metrics.throttle = /tokens per|\bTPM\b/i.test(detail) ? 'tokens' :
+            /requests per|\bRPM\b/i.test(detail) ? 'requests' :
+            code === 'rate_limit_exceeded' ? 'rate' : 'unspecified';
+        }
         throw new ApiError(
           503,
           'busy',
@@ -1048,6 +1055,17 @@ module.exports = async function handler(req, res) {
   const start = Date.now();
   const counters = () => ({calls:0,tools:0,metered:0,input:0,cached:0,output:0,reasoning:0,ms:0});
   const metrics = {requestId,plan:counters(),research:counters(),outcome:'cancelled',verifyMs:0};
+  // Explicit non-streaming preview checks only. Never reflect upstream messages,
+  // endpoint values, tool arguments, documents, or case data in diagnostic headers.
+  function previewStatus() {
+    if (process.env.VERCEL_ENV !== 'preview' || stream || req.headers['x-aaraf-check'] !== 'research') return;
+    const config = mantuq.configured() ? 'configured' : process.env.MANTUQ_MCP_URL ? 'invalid' : 'absent';
+    const research = metrics.mantuq;
+    res.setHeader('X-Aaraf-Research', [
+      config, research?.state || 'not-started', 'observed='+ (research?.observed || 0),
+      'ms='+ (research?.ms || 0), 'stage='+stage, 'throttle='+ (metrics.throttle || 'none')
+    ].join('; '));
+  }
   const onClose = () => { if (!res.writableEnded) abort.abort(); };
   res.on?.('close',onClose);
   let stage = 'input';
@@ -1108,6 +1126,7 @@ module.exports = async function handler(req, res) {
 
       res.end();
     } else {
+      previewStatus();
       res.status(200).json(result);
     }
 
@@ -1157,6 +1176,7 @@ module.exports = async function handler(req, res) {
 
       res.end();
     } else {
+      previewStatus();
       res.status(failure.status).json(result);
     }
 

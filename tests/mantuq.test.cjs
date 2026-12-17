@@ -35,7 +35,7 @@ function setup(t,config={}) {
     calls.push(params);
     assert.equal(url,'https://api.openai.com/v1/responses');
     switch(params.text.format.name) {
-      case 'aaraf_intake':return completed(config.plan || plan);
+      case 'aaraf_intake':return config.intakeError ? config.intakeError(secret) : completed(config.plan || plan);
       case 'aaraf_mantuq':return config.response ? config.response(secret,opts) :
         completed({excerpts:[quote,reason]},config.output || [statute]);
       case 'aaraf_answer':return completed(config.answer || answer);
@@ -43,10 +43,10 @@ function setup(t,config={}) {
     }
   });
   async function run(query='إنهاء عقد العمل وفق المادة ٨١ للعميل السري',sessionId=randomUUID()) {
-    const req={method:'POST',headers:{'x-forwarded-for':randomUUID()},body:{interactive:true,query,sessionId,document:'مستند خاص رقم 12345'}};
-    const res={setHeader(){},status(n){this.code=n;return this;},json(value){this.value=value;}};
+    const req={method:'POST',headers:{'x-forwarded-for':randomUUID(),...config.headers},body:{interactive:true,query,sessionId,document:'مستند خاص رقم 12345'}};
+    const res={headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(value){this.value=value;}};
     await handler(req,res);
-    assert.doesNotMatch(JSON.stringify([res.value,logs]),new RegExp(token));
+    assert.doesNotMatch(JSON.stringify([res.value,res.headers,logs]),new RegExp(token));
     return res;
   }
   return {run,calls,logs,secret};
@@ -201,6 +201,24 @@ test('a retrieved article can independently match the official document',async()
   assert.equal(checked.citations.length,1);
   assert.equal(checked.citations[0].source,'النص الرسمي');
   assert.equal(checked.citations[0].url,url);
+});
+
+test('opt-in preview check distinguishes setup from tool use and omits secrets',async t=>{
+  const config={headers:{'x-aaraf-check':'research'}};
+  const {run}=setup(t,config);
+  const check=async()=> (await run()).headers['X-Aaraf-Research'];
+  assert.match(await check(),/^configured; retrieved; observed=1;/);
+  config.intakeError=secret=>Response.json({error:{message:'tokens per minute '+secret}},{status:429});
+  assert.match(await check(),/^configured; not-started; observed=0; .*stage=understand; throttle=tokens$/);
+  config.intakeError=secret=>Response.json({error:{message:secret,type:'insufficient_quota'}},{status:429});
+  assert.equal((await run()).value.code,'quota');
+  delete process.env.MANTUQ_MCP_URL;
+  assert.match(await check(),/^absent;/);
+  config.headers={};
+  assert.equal(await check(),undefined);
+  config.headers={'x-aaraf-check':'research'};
+  process.env.VERCEL_ENV='production';
+  assert.equal(await check(),undefined);
 });
 
 test('quota response falls back without retriggering MCP on next question',async t=>{
