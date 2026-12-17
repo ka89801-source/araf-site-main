@@ -331,10 +331,40 @@ function report(data) {
   }
   previousAnswer = paragraphs.join('\n\n');
   const sources = (data.sources || []).filter(source => source && safeUrl(source.url));
-  if (sources.length) {
+  const citations = Array.isArray(data.citations) ? data.citations : [];
+  const referenceText = [];
+  if (citations.length || sources.length) {
     const list = element('section','','sources');
-    list.append(element('h3','مصادر البحث الرسمية'));
     body.append(list);
+    const linked = new Set();
+    for (const [kind,title] of [['statute','المراجع النظامية'],['judgment','المراجع القضائية']]) {
+      const group = citations.filter(c=>c.kind===kind);
+      if (!group.length) continue;
+      list.append(element('h3',title));
+      referenceText.push(title);
+      for (const c of group) {
+        const url = safeUrl(c.url);
+        const link = url && !linked.has(url) && !sources.some(s=>s.url===url);
+        const line = link ? externalLink(url) : element('div');
+        line.className = 'src';
+        const label = element('span');
+        const details = [c.title,'«'+c.quote+'»',c.source];
+        label.append(element('b',c.title),element('p',details[1]),element('span',c.source));
+        if (c.relevance) {
+          details.push('وجه الاستدلال — '+c.relevance);
+          label.append(element('p',details.at(-1)));
+        }
+        line.append(label);
+        if (link) {
+          linked.add(url);
+          details.push(url);
+          line.append(element('span','↗'));
+        }
+        list.append(line);
+        referenceText.push(details.join('\n'));
+      }
+    }
+    if (sources.length) list.append(element('h3','مصادر البحث الرسمية'));
     for (const source of sources) {
       const a = externalLink(safeUrl(source.url));
       a.className = 'src';
@@ -345,7 +375,7 @@ function report(data) {
   }
   const tools = element('div','','ans-foot');
   tools.append(element('small','إجابة آلية لم يراجعها محامٍ'));
-  const copyText = [data.type || 'الاستشارة القانونية',previousAnswer,...sources.map(s=>[s.title,s.sourceType,s.url].filter(Boolean).join(' '))].join('\n');
+  const copyText = [data.type || 'الاستشارة القانونية',previousAnswer,...referenceText,...sources.map(s=>[s.title,s.sourceType,s.url].filter(Boolean).join(' '))].join('\n');
   tools.append(button('نسخ الإجابة',async () => {
     try { await navigator.clipboard.writeText(copyText); notice('تم نسخ الإجابة.'); }
     catch { notice('تعذّر النسخ. يمكنك تحديد نص الإجابة ونسخه.'); }
