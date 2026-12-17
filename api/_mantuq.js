@@ -21,6 +21,12 @@ function configuration() {
     const u = new URL(raw);
     if (u.protocol !== 'https:') return 'invalid-protocol';
     if (u.username || u.password || u.port || u.hash) return 'invalid-components';
+    // The private gateway is hosted separately from the public Mantuq server.
+    // Only the exact provider host and its single credential segment are valid.
+    if (u.hostname === 'judgments.tdev.sa') {
+      if (u.search || !/^\/mcp\/[A-Za-z0-9_-]{16,}\/?$/.test(u.pathname)) return 'invalid-format';
+      return 'configured';
+    }
     if (u.hostname === 'api.example.com') return 'example';
     if (!/^(?:[a-z0-9-]+\.)*mantuq\.net$/i.test(u.hostname)) return 'unapproved-host';
     return 'configured';

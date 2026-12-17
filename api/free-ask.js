@@ -524,6 +524,17 @@ async function responseAPI(params, signal, onSearch, metrics) {
         response.status === 402 ||
         /quota|billing|credits|credit_balance_exhausted|spend_limit_exceeded|usage_limit_exceeded/i.test(code) || /quota|billing|credits/i.test(errorType)
       ) {
+        // Keep the provider's message private. Only expose fixed categories to preview checks.
+        if (metrics) {
+          const limits = {
+            credit_balance_exhausted:'balance',
+            organization_spend_limit_exceeded:'organization-spend',
+            project_spend_limit_exceeded:'project-spend',
+            api_key_spend_limit_exceeded:'key-spend',
+            organization_usage_limit_exceeded:'organization-usage'
+          };
+          metrics.throttle = Object.hasOwn(limits,code) ? limits[code] : 'quota';
+        }
         throw new ApiError(
           503,
           'quota',

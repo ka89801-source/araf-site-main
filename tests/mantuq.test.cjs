@@ -220,6 +220,41 @@ test('preview reports only the category of a rejected endpoint and never sends i
   assert.ok(calls.every(c=>c.text.format.name!=='aaraf_mantuq'));
 });
 
+test('private gateway accepts only the exact HTTPS origin and a single credential path',async t=>{
+  const {run,calls,secret}=setup(t,{headers:{'x-aaraf-check':'research'}});
+  const endpoint=new URL(secret);
+  endpoint.hostname='judgments.tdev.sa';
+  endpoint.pathname='/mcp'+endpoint.pathname;
+  process.env.MANTUQ_MCP_URL=endpoint.href;
+  const response=await run();
+  assert.match(response.headers['X-Aaraf-Research'],/^configured; retrieved; observed=1;/);
+  assert.equal(calls[1].tools[0].server_url,endpoint.href);
+  assert.ok(!calls[0].input.includes(endpoint.href) && !calls[2].input.includes(endpoint.href));
+  assert.ok(connector.containsSecret(endpoint.pathname.split('/').at(-1)));
+  for (const value of [
+    endpoint.href.replace('judgments.', 'other.'),
+    endpoint.href.replace('judgments.', 'www.judgments.'),
+    endpoint.href.replace('.sa/', '.sa.invalid/'),
+    endpoint.href.replace('/mcp/', '/other/'),
+    endpoint.href.replace('https:', 'http:'),
+    endpoint.href+'?key=extra',endpoint.href+'/other',endpoint.origin+'/mcp/'
+  ]) {
+    process.env.MANTUQ_MCP_URL=value;
+    assert.equal(connector.configured(),false);
+  }
+});
+
+test('preview differentiates credit balance from project caps without reflecting provider details',async t=>{
+  const config={headers:{'x-aaraf-check':'research'}};
+  const {run}=setup(t,config);
+  for (const [code,category] of [['credit_balance_exhausted','balance'],['project_spend_limit_exceeded','project-spend'],['insufficient_quota','quota']]) {
+    config.intakeError=secret=>Response.json({error:{message:secret,code}},{status:429});
+    const res=await run();
+    assert.equal(res.value.code,'quota');
+    assert.equal(res.headers['X-Aaraf-Research'].split('throttle=')[1],category);
+  }
+});
+
 test('opt-in preview check distinguishes setup from tool use and omits secrets',async t=>{
   const config={headers:{'x-aaraf-check':'research'}};
   const {run}=setup(t,config);
