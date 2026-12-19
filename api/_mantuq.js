@@ -108,8 +108,9 @@ async function run({url,scope,topics,model,signal,domains,invoke,metrics,article
     const accepted = calls.filter(x=> !failed(x) && allowed.includes(x.name) &&
       (!listing || listing.tools?.some(t=>t.name===x.name)) && !containsSecret(x.output));
     const refs = direct && Array.isArray(parsed?.legal_references) ? parsed.legal_references : [];
-    const records = readMantuqEvidence(accepted,direct ? refs.map(r=>r?.quote) : parsed?.excerpts,domains,
-      process.env.VERCEL_ENV==='preview' ? metrics.mantuq : undefined);
+    const records = readMantuqEvidence(accepted,direct ? refs.map(r=>r?.quote) : parsed?.excerpts,domains,{
+      diagnostics:process.env.VERCEL_ENV==='preview' ? metrics.mantuq : undefined, requestedArticle:article
+    });
     metrics.mantuq.used = accepted.map(c=>c.name);
     metrics.mantuq.records = records.length;
     const missing = (cases && !records.some(r=>r.kind==='judgment')) ||
@@ -119,9 +120,11 @@ async function run({url,scope,topics,model,signal,domains,invoke,metrics,article
     const result = {state,records};
     // An untrusted search snippet alone can never take the direct route.
     if (direct && state==='retrieved' && parsed?.answer?.trim() && !containsSecret(parsed) &&
-        records.some(r=>r.article===article) && refs.every(ref=>records.some(r=>
-          r.article===ref.article && r.law===ref.law && r.quote===ref.quote.trim()))) {
-      result.answer = parsed;
+        refs.length && records.some(r=>r.article===article)) {
+      const cited = refs.map(ref=>records.find(r=>r.article===ref.article && r.law===ref.law));
+      if (cited.every(Boolean) && cited.some(r=>r.article===article)) {
+        result.answer = {...parsed,legal_references:refs.map((ref,i)=>({...ref,quote:cited[i].quote}))};
+      }
     }
     return result;
   } catch (error) {

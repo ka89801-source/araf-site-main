@@ -119,7 +119,7 @@ async function integration(t, returned) {
   assert.equal(result.kind,'answer');assert.equal(result.verification.needsReview,true);
   assert.match(result.content,/تفاصيل الواقعة/);assert.match(result.content,/<h2>الاحتمالات<\/h2>/);
   assert.doesNotMatch(result.content,/ملاحظة توثيقية|مشروط|يتوقف هذا الاستنتاج|المادة \(77\)/);
-  assert.equal((result.content.match(/لم أتمكن من توثيق|تعذّر توثيق/g)||[]).length,1);
+  assert.equal((result.content.match(/لم أتمكن من توثيق|تعذّر توثيق|لم أتمكن من مطابقة/g)||[]).length,1);
   assert.doesNotMatch(result.content,/https?:|missing_source|excerpt_only|unavailable/);
   return result;
 }

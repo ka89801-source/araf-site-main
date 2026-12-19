@@ -345,48 +345,57 @@ function documentRecord(raw,depth=0) {
   }
   return raw;
 }
-function readMantuqEvidence(calls,excerpts,domains,diagnostics) {
+const compact = value=>value.trim().replace(/\s+/gu,' ');
+const statuteTextKeys = ['article_text','articleText','full_text','نص المادة','text','body','content',
+  'text_ar','article_body','article_content','article_text_ar','original_text','current_text'];
+// For a specifically requested statute, the provider's text can supply the excerpt
+// directly. This never promotes a model quotation that failed to match.
+function articleOpening(body) {
+  const opening = body.length<=400 ? body :
+    body.slice(0,400).match(/^.{40,398}?[.۔؛](?=\s|$)/u)?.[0];
+  if (!opening || opening.length<40 || unsafeExcerpt.test(opening) || invalidRecord.test(opening)) return '';
+  return opening;
+}
+function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle}={}) {
   const records = [];
   const quotes = (Array.isArray(excerpts)?excerpts:[]).slice(0,8)
-    .filter(q=>typeof q==='string' && q.trim().length>=30 && q.length<=400 && !unsafeExcerpt.test(q));
+    .filter(q=>typeof q==='string' && q.length<=400 && !unsafeExcerpt.test(q) && !invalidRecord.test(q))
+    .map(compact).filter(q=>q.length>=30);
   for (const call of calls) {
     if (!['get_article','get_judgment'].includes(call.name) || records.length>=5) continue;
     const doc = documentRecord(call.output);
-    // Preview diagnostics consist only of fixed categories, never the tool payload.
-    if (diagnostics && call.name==='get_article') {
-      const raw=JSON.stringify(call.output || '');
-      diagnostics.shape=[
-        doc ? 'parsed' : 'unread', quotes.length ? 'quoted' : 'noquote',
-        quotes.some(q=>normalize(raw).includes(normalize(q))) ? 'present' : 'absent',
-        /law_name|lawName|law_title|اسم النظام/.test(raw) ? 'law' : 'other',
-        /article_number|article_no|articleNumber|رقم المادة/.test(raw) ? 'id' : 'other',
-        /article_text|articleText|نص المادة/.test(raw) ? 'body' : 'other',
-        /المادة/.test(raw) ? 'heading' : 'other',
-        invalidRecord.test(raw) ? 'flag' : 'clear'
-      ].join('-');
+    const statute = call.name==='get_article';
+    if (!doc) {
+      if (diagnostics && statute) diagnostics.shape='unread';
+      continue;
     }
-    if (!doc) continue;
     const get = (...names) => {
       const value = names.map(k=>doc[k]).find(v=>typeof v==='string'||Number.isSafeInteger(v));
       return String(value??'').trim();
     };
-    const statute = call.name==='get_article';
-    const body = statute ? get('article_text','articleText','full_text','نص المادة','text','body','content') :
+    const body = statute ? get(...statuteTextKeys) :
       get('reasoning','أسباب الحكم','principle_text','نص المبدأ','judgment_text','نص الحكم','full_text','text','body','content');
-    if (!body || body.length>MAX_TEXT) continue;
-    const compact = value=>value.trim().replace(/\s+/gu,' ');
+    if (body.length>MAX_TEXT) continue;
     const content = compact(body);
-    const quote = quotes.map(compact).find(q=>q.length>=30 && content.includes(q) && !invalidRecord.test(q));
-    if (!quote) continue;
+    const exact = quotes.find(q=>content.includes(q));
     const link = sourceURL(get('source_url','official_url','url'),domains);
-    const record = {id:'M'+(records.length+1),quote:quote.trim(),url:link && publicDocument(link) ? link : null};
+    const record = {id:'M'+(records.length+1),quote:exact,url:link && publicDocument(link) ? link : null};
     if (statute) {
-      const law=get('law_name','lawName','law_title','law','اسم النظام','النظام');
-      const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة','article').replace(/^الماد[ةه]\s*/u,''));
+      const law=get('law_name','lawName','law_title','law','اسم النظام','النظام','law_name_ar');
+      const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة','article','article_num').replace(/^الماد[ةه]\s*/u,''));
+      // Fixed categories only. No tool data, field values or customer identifiers.
+      if (diagnostics) diagnostics.shape = [
+        law ? 'law':'unnamed', article ? 'id':'unnumbered',
+        statuteTextKeys.find(k=>typeof doc[k]==='string') || 'nobody',
+        exact ? 'literal' : quotes.some(q=>normalize(body).includes(normalize(q))) ? 'variant' : 'absent',
+        quotes.length ? 'quote' : 'none'
+      ].join('-').replace(/[^\w-]/g,'');
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
-      records.push({...record,kind:'statute',law,article});
-    } else {
+      if (!exact && article===requestedArticle) record.quote=articleOpening(content);
+      if (record.quote) records.push({...record,kind:'statute',law,article});
+    } else if (exact) {
+      const quote=exact;
       const judgment=get('judgment_number','judgment_no','رقم الحكم');
       const number=judgment || get('principle_number','رقم المبدأ');
       // Do not present a summary, a party's submissions or the facts as the court's reasons.
@@ -518,7 +527,8 @@ async function verifyLegalReferences({answer, references, sources, domains, rese
   const needsReview = judicial.rejected || missing || historical || noEvidence;
   const note = historical ? 'قد تختلف النتيجة إذا كان النص النافذ يوم الواقعة مختلفًا عن النسخة المتاحة.' :
     noEvidence ? 'لم أتمكن من توثيق النص النظامي لهذه المسألة. تأكّد من النص النافذ قبل اتخاذ إجراء.' :
-    missing ? 'تعذّر توثيق بعض النصوص. أدرجت فقط ما أمكن إسناده إلى مصدره.' :
+    missing ? (supported ? 'تعذّر توثيق بعض النصوص، فأدرجت ما أمكن إسناده إلى مصدره.' :
+      'يمكنك مراجعة النص الأصلي في المصادر أدناه، إذ لم أتمكن من مطابقة الاقتباس.') :
     judicial.rejected ? 'لم أجد حكمًا يمكن الاستناد إليه في هذه النقطة.' : '';
   const listed = [...approved.values()].map(s => {
     const count = findings.filter(f => f.url === s.url && f.status === 'matched').length;
