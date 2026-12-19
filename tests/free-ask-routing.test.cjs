@@ -56,11 +56,19 @@ test('a revised earlier fact is the current message and keeps the intervening hi
 const ready = {action:'answer',open_facts:[],research_topics:['نظام العمل شخص_سري 12345']};
 const researchFact = {key:'service.notice',issue:'أثر الإشعار',state:'missing',impact:'critical',
   question:'هل استلمت إشعار الإنهاء؟',reason:'يحدد الإجراء المتاح.'};
-test('research can return one new decisive clarification through the existing stream',async t=>{
+test('a pending question stays in intake even when a research scope is proposed',async t=>{
   const {calls,events,result} = await run(t,{query:'راجعت عقدي',interactive:true},
-    [ready,{kind:'clarification',clarification:researchFact,answer:''}]);
+    [{...ready,action:'ask',open_facts:[researchFact],mantuq_scope:'statutes'}]);
   assert.equal(result.kind,'clarification');
-  assert.deepEqual(events.filter(e=>e.event==='stage').map(e=>e.stage),['understand','search']);
+  assert.deepEqual(events.filter(e=>e.event==='stage').map(e=>e.stage),['understand']);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].tools,undefined);
+});
+test('the final answer cannot reopen intake, even on legacy reply shapes',async t=>{
+  const {calls,result}=await run(t,{query:'راجعت عقدي',interactive:true},
+    [ready,{kind:'clarification',clarification:researchFact,answer:'افحص تاريخ الإشعار.'}]);
+  assert.equal(result.kind,'answer');
+  assert.equal(calls[1].text.format.schema.properties.clarification,undefined);
   assert.deepEqual(JSON.parse(calls[1].input).analysis_plan.research_topics,['نظام العمل']);
   assert.equal(calls[1].store,false);
 });

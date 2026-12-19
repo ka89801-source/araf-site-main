@@ -96,9 +96,7 @@ function decideCase(plan, item, {historyLimit=36}={}) {
   return {route:'analyze',conditional,unresolved:facts.map(f=>({key:clean(f.key,120),impact:f.impact,state:f.state,issue:clean(f.issue,300)}))};
 }
 function researchProfile(plan) {
-  // Proposed A/B-test defaults, not measured performance or legal confidence.
-  if(plan.complexity==='complex') return {effort:'high',context:'high',maxToolCalls:9,maxOutputTokens:10000};
-  if(plan.complexity==='simple') return {effort:'low',context:'medium',maxToolCalls:5,maxOutputTokens:4500};
-  return {effort:'medium',context:'medium',maxToolCalls:7,maxOutputTokens:7500};
+  if (plan.complexity==='complex') return {effort:'medium',context:'medium',maxToolCalls:4,maxOutputTokens:6500};
+  return {effort:'low',context:'medium',maxToolCalls:2,maxOutputTokens:plan.complexity==='simple' ? 2800 : 4200};
 }
 module.exports={decideCase,researchProfile,declined,similarQuestion};

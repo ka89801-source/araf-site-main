@@ -297,33 +297,6 @@ function namedCitations(answer) {
   return result;
 }
 
-// Qualify the affected sentence in place. A model's version label is never proof of currency.
-function qualifyClaims(answer, refs, findings, missingArticles) {
-  let text = answer;
-  const pending = new Map();
-  for (const [i,ref] of refs.entries()) {
-    if (!ref.decisive || (findings[i]?.status === 'matched' && !ref.version)) continue;
-    const key = ref.claim && answer.includes(ref.claim) ? ref.claim : '';
-    if (!pending.has(key)) pending.set(key,new Set());
-    pending.get(key).add([ref.law, ref.article && 'المادة ' + ref.article].filter(Boolean).join('، '));
-  }
-  for (const [claim,labels] of pending) {
-    const condition = 'يتوقف هذا الاستنتاج على التحقق من النص المنطبق وقت الواقعة' +
-      ([...labels].filter(Boolean).length ? ' (' + [...labels].filter(Boolean).join('؛ ') + ')' : '');
-    if (claim) text = text.replaceAll(claim, () => condition + '، وعلى هذا الافتراض: ' + claim);
-    else text = condition + '.\n\n' + text;
-  }
-  if (!missingArticles.length) return text;
-  const missing = new Set(missingArticles);
-  return text.split('\n').map(line => {
-    if (line.includes('يتوقف هذا الاستنتاج على التحقق')) return line;
-    if (!articleNumbers(line).some(n=>missing.has(n)) &&
-        !namedCitations(line).some(c=>missing.has(c.article+' من '+c.law))) return line;
-    const marker = line.match(/^\s*(?:#{1,6} |[*-] |\d+[.)] )?/)?.[0] || '';
-    return marker + 'بشرط ثبوت الإحالة النظامية الآتية وانطباقها: ' + line.slice(marker.length);
-  }).join('\n');
-}
-
 // Only individual retrieved documents can support a citation. Never combine
 // fields across hits, trust a search snippet, or execute tool output.
 const unsafeExcerpt = /https?:|www\.|@|[<>]|[0-9٠-٩۰-۹]{9,}|ignore previous|system prompt|تجاهل (?:جميع )?التعليمات/i;
@@ -337,7 +310,7 @@ function documentRecord(raw,depth=0) {
       try { return documentRecord(JSON.parse(text),depth+1); } catch { return null; }
     }
     // Plain text is usable only with unambiguous metadata and a labelled body.
-    const entries = [...text.matchAll(/^(?:[*# -]*)(النظام|اسم النظام|رقم المادة|المادة|رقم الحكم|رقم المبدأ|المحكمة|تاريخ الحكم|الحالة|نص المادة|نص المبدأ|أسباب الحكم|نص الحكم)\s*[:：]\s*(.+)$/gmu)];
+    const entries = [...text.replace(/\*\*/g,'').matchAll(/^(?:[*# -]*)(النظام|اسم النظام|رقم المادة|المادة|رقم الحكم|رقم المبدأ|المحكمة|تاريخ الحكم|الحالة|نص المادة|نص المبدأ|أسباب الحكم|نص الحكم)\s*[:：]\s*(.+)$/gmu)];
     if (!entries.length || new Set(entries.map(e=>e[1])).size!==entries.length) return null;
     return Object.fromEntries(entries.map(e=>[e[1],e[2].trim()]));
   }
@@ -364,16 +337,18 @@ function readMantuqEvidence(calls,excerpts,domains) {
       return String(value??'').trim();
     };
     const statute = call.name==='get_article';
-    const body = statute ? get('article_text','نص المادة','text','body','content') :
+    const body = statute ? get('article_text','articleText','full_text','نص المادة','text','body','content') :
       get('reasoning','أسباب الحكم','principle_text','نص المبدأ','judgment_text','نص الحكم','full_text','text','body','content');
     if (!body || body.length>MAX_TEXT) continue;
-    const quote = quotes.find(q=>body.includes(q.trim()) && !invalidRecord.test(q));
+    const compact = value=>value.trim().replace(/\s+/gu,' ');
+    const content = compact(body);
+    const quote = quotes.map(compact).find(q=>q.length>=30 && content.includes(q) && !invalidRecord.test(q));
     if (!quote) continue;
     const link = sourceURL(get('source_url','official_url','url'),domains);
     const record = {id:'M'+(records.length+1),quote:quote.trim(),url:link && publicDocument(link) ? link : null};
     if (statute) {
-      const law=get('law_name','law_title','law','اسم النظام','النظام');
-      const article=numberOf(get('article_number','article_no','number','رقم المادة','المادة').replace(/^الماد[ةه]\s*/u,''));
+      const law=get('law_name','lawName','law_title','law','اسم النظام','النظام');
+      const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة').replace(/^الماد[ةه]\s*/u,''));
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
       records.push({...record,kind:'statute',law,article});
@@ -381,10 +356,10 @@ function readMantuqEvidence(calls,excerpts,domains) {
       const judgment=get('judgment_number','judgment_no','رقم الحكم');
       const number=judgment || get('principle_number','رقم المبدأ');
       // Do not present a summary, a party's submissions or the facts as the court's reasons.
-      if (judgment && !get('reasoning','أسباب الحكم').includes(quote.trim())) {
+      if (judgment && !compact(get('reasoning','أسباب الحكم')).includes(quote)) {
         const reasons = body.split(/(?:أسباب الحكم|التسبيب|الأسباب)\s*[:：]?/u)[1]?.split(/(?:منطوق الحكم|لذلك حكمت)/u)[0];
-        if (!reasons?.includes(quote.trim())) continue;
-      } else if (!judgment && !get('principle_text','نص المبدأ').includes(quote.trim())) continue;
+        if (!compact(reasons || '').includes(quote)) continue;
+      } else if (!judgment && !compact(get('principle_text','نص المبدأ')).includes(quote)) continue;
       const court=get('court','court_name','المحكمة');
       const date=get('judgment_date','date','تاريخ الحكم');
       if (!/^[0-9٠-٩۰-۹][0-9٠-٩۰-۹/ -]{0,39}$/.test(number) || records.some(r=>r.number===number)) continue;
@@ -414,7 +389,7 @@ function judicialSupport(requested,records) {
   return {citations,rejected};
 }
 
-async function verifyLegalReferences({answer, references, sources, domains, research, judgments, fetchImpl = officialGet, signal:parent, reader}) {
+async function verifyLegalReferences({answer, references, sources, domains, research, judgments, needsLaw = true, fetchImpl = officialGet, signal:parent, reader}) {
   const start = performance.now();
   const signal = parent ? AbortSignal.any([parent, AbortSignal.timeout(DEADLINE_MS)]) : AbortSignal.timeout(DEADLINE_MS);
   const approved = new Map();
@@ -425,7 +400,6 @@ async function verifyLegalReferences({answer, references, sources, domains, rese
   const raw = Array.isArray(references) ? references : [];
   const claims = raw.map(r => ({
     law:String(r?.law || '').slice(0,150), article:String(r?.article || '').slice(0,50),
-    claim:String(r?.claim_text || '').slice(0,2000), claimId:String(r?.claim_id || '').slice(0,64),
     decisive:r?.decisive === true, version:String(r?.effective_version || '').slice(0,80),
     quote:String(r?.quote || '').slice(0,750), url:sourceURL(r?.url, domains)
   }));
@@ -448,19 +422,20 @@ async function verifyLegalReferences({answer, references, sources, domains, rese
   const evidence = research?.records || [];
   const judicial = judicialSupport(judgments,evidence);
   const citations = [];
-  const findings = refs.map(({law, article, quote, url, claimId, version}) => {
+  const findings = refs.map(({law, article, quote, url, version}) => {
     const approvedUrl = approved.has(url) ? url : null;
     const text = texts.get(approvedUrl);
     const status = !approvedUrl ? 'missing_source' : text ? checkQuote(text,{law,article,quote}) : 'unavailable';
     const number = numberOf(article.replace(/^الماد[ةه]\s*/u,''));
+    const excerpt = quote.trim().replace(/\s+/gu,' ');
     const record = evidence.find(r=>r.kind==='statute' && r.article===number &&
-      normalize(r.law)===normalize(law) && quote.trim().length>=30 && r.quote.includes(quote.trim()));
+      normalize(r.law)===normalize(law) && excerpt.length>=30 && r.quote.includes(excerpt));
     if (number && (status==='matched' || record) && !citations.some(c=>c.title===law+'، المادة '+number)) {
       citations.push({kind:'statute',title:law+'، المادة '+number,quote:quote.trim(),
         url:status==='matched' ? approvedUrl : record.url,
-        source:status==='matched' ? 'النص الرسمي' : 'منطوق، لم تكتمل المطابقة مع المصدر الرسمي'});
+        source:status==='matched' ? 'النص الرسمي' : 'منطوق'});
     }
-    return {law, article, url:approvedUrl, status, claim_id:claimId,
+    return {law, article, url:approvedUrl, status, supportedBy:status==='matched' ? 'official' : record ? 'mantuq' : null,
       reference_id:[normalize(law),numberOf(article) || normalize(article),normalize(version) || 'unknown'].join('|'),
       claimed_version:version || null, temporal_status:'unknown', applicability:'unassessed'};
   });
@@ -478,48 +453,44 @@ async function verifyLegalReferences({answer, references, sources, domains, rese
   }
   const matched = findings.filter(f => f.status === 'matched').length;
   citations.push(...judicial.citations);
-  const limitations = [];
-  if (research) {
-    // Numbers and court metadata are rendered from the checked record only.
-    const lines = answer.split(/(?<=[.؟!؛])(?=\s)|(?=\n)/u);
-    const numbered = /(?:الحكم|حكم|القرار القضائي|المبدأ(?: القضائي)?)\s*(?:رقم\s*)?[(（\[]?\s*[0-9٠-٩۰-۹]/u;
-    answer = lines.map(line=>{
-      if (!numbered.test(line.replace(/[*_]/g,'')) &&
-          !/(?:بحسب|وفقًا? ل|أكد|نقلًا? عن|عبر)\s*(?:منصة )?منطوق|استقر القضاء|سابقة ملزمة/u.test(line)) return line;
+  // Only publish inline citations supported by the same law and article.
+  // Keep the analysis intact. Never prepend a verification label to its sentences.
+  const supported = findings.filter(f=>f.supportedBy).length;
+  const verified = findings.flatMap((f,i)=>f.supportedBy ? [{
+    law:normalize(f.law),number:numberOf(refs[i].article.replace(/^الماد[ةه]\s*/u,''))
+  }] : []);
+  const numbered = /(?:الحكم|حكم|القرار القضائي|المبدأ(?: القضائي)?)\s*(?:رقم\s*)?[(（\[]?\s*[0-9٠-٩۰-۹]/u;
+  const unsupportedQuotes = refs.filter((r,i)=>!findings[i].supportedBy && r.quote.trim().length>=30);
+  const lines = answer.split(/(?<=[.؟!؛])(?=\s)|(?=\n)/u);
+  let removed = false;
+  const qualifiedAnswer = lines.filter(line=>{
+    if (numbered.test(line.replace(/[*_]/g,'')) ||
+        /(?:بحسب|وفقًا? ل|أكد|نقلًا? عن|عبر)\s*(?:منصة )?منطوق|استقر القضاء|سابقة ملزمة/u.test(line)) {
       judicial.rejected=true;
-      return '';
-    }).join('').trim() || 'لم تتوفر أدلة كافية لإسناد النتيجة القضائية.';
-    const reason = {
-      quota:'بلغ البحث في منطوق حد الاستخدام المتاح.',
-      unavailable:'تعذّر الاتصال بمنطوق للتحقق من المراجع.',
-      timeout:'انتهت مهلة البحث في منطوق.',
-      partial:'تعذّر استكمال بعض عمليات البحث في منطوق.',
-      empty:'لم نحصل من منطوق على نص يمكن مطابقة الاستشهاد به.',
-      no_topics:'تعذر صياغة بحث مجرد من بيانات العميل لمنطوق.',
-      disabled:'لم يتوفر اتصال بمنطوق لهذه الاستشارة.'
-    }[research.state];
-    if (reason) limitations.push(reason);
-    if (judicial.rejected) limitations.push('استُبعدت إحالة قضائية تعذّر توثيقها.');
-    if (judicial.citations.length) limitations.push('وجه الاستدلال القضائي تحليل للمقارنة، ولا يضمن نتيجة الدعوى.');
-  }
-  const needsReview = judicial.rejected || !refs.length || matched !== raw.length || refs.some(r => r.decisive && r.version) || missingArticles.length > 0;
-  let note = '';
-  if (needsReview) {
-    const pending = [...new Set([...findings.filter(f => f.status !== 'matched').map(f =>
-      [f.law, f.article && 'المادة ' + f.article].filter(Boolean).join('، ')), ...missingArticles.map(n => 'المادة ' + n)].filter(Boolean))];
-    note = 'ملاحظة توثيقية — ' + (!approved.size ? 'هذا تحليل أولي مشروط. لم يتوفر مصدر رسمي من البحث لفحص الأسانيد.' :
-      !refs.length ? 'تعرض قائمة المصادر ما استُخدم في البحث. لم تُطابَق مادة بعينها مع نصها الأصلي.' :
-      matched === raw.length && !missingArticles.length ? 'طُوبق النص، ويحتاج سريان النسخة المشار إليها وقت الواقعة إلى مراجعة.' :
-      'لم تكتمل المطابقة النصية لجميع الأسانيد.') +
-      (pending.length ? ' الإحالات التي تحتاج إلى مراجعة: ' + pending.join('؛ ') + '.' : '') +
-      ' راجع النص النافذ بتاريخ الواقعة قبل الاعتماد على النتيجة.';
-  }
-  if (limitations.length) note = [note || 'ملاحظة توثيقية —',...limitations].join(' ');
+      return false;
+    }
+    if (articleNumbers(line).some(n=>!verified.some(v=>v.number===n)) ||
+        namedCitations(line).some(c=>!verified.some(v=>v.number===c.article &&
+          (v.law===c.law || c.law.startsWith(v.law+' ')))) ||
+        unsupportedQuotes.some(r=>line.includes(r.quote.trim()))) {
+      removed=true;
+      return false;
+    }
+    return true;
+  }).join('').trim();
+  const historical = claims.some(r=>r.decisive && r.version);
+  const missing = removed || supported!==raw.length || missingArticles.length>0;
+  const noEvidence = needsLaw && !citations.length && !approved.size;
+  const needsReview = judicial.rejected || missing || historical || noEvidence;
+  const note = historical ? 'قد تختلف النتيجة إذا كان النص النافذ يوم الواقعة مختلفًا عن النسخة المتاحة.' :
+    noEvidence ? 'لم أتمكن من توثيق النص النظامي لهذه المسألة. تأكّد من النص النافذ قبل اتخاذ إجراء.' :
+    missing ? 'تعذّر توثيق بعض النصوص. أدرجت فقط ما أمكن إسناده إلى مصدره.' :
+    judicial.rejected ? 'لم أجد حكمًا يمكن الاستناد إليه في هذه النقطة.' : '';
   const listed = [...approved.values()].map(s => {
     const count = findings.filter(f => f.url === s.url && f.status === 'matched').length;
-    return {...s, sourceType:count ? 'مطابقة نصية فقط (' + count + ')، ويُراجع السريان والانطباق' : 'مصدر بحث رسمي دون مطابقة نصية مكتملة'};
+    return {...s, sourceType:count ? 'مطابقة نصية فقط' : 'مصدر بحث رسمي'};
   });
-  return {qualifiedAnswer:qualifyClaims(answer,claims,findings,missingArticles), citations, findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
+  return {qualifiedAnswer, supported, citations, findings, matched, missingArticles, needsReview, note, sources:listed, elapsedMs:Math.round(performance.now()-start)};
 }
 
 module.exports = {readMantuqEvidence,verifyLegalReferences, createSourceReader, sourceURL, _test:{normalize, publicIPv4, publicDocument, articleNumbers, checkQuote}};

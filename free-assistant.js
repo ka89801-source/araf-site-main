@@ -5,9 +5,9 @@ const log = byId('log'), scroll = byId('scroll'), entry = byId('entry');
 const modelTags = new Set(['div','p','br','strong','b','em','ul','ol','li','h2','h3','span']);
 const activities = {
   understand: 'أراجع وصفك وما ورد في المحادثة…',
-  search: 'أُعدّ الإجابة مع طلب البحث في المصادر الرسمية…',
+  search: 'أراجع النصوص والمراجع ذات الصلة…',
   analyze: 'أُعدّ التحليل القانوني لمسألتك…',
-  verify: 'أطابق الأسانيد مع النصوص الرسمية المتاحة…'
+  verify: 'أراجع الإحالات الواردة في الإجابة…'
 };
 let narrative = '', turns = [], pending = null, previousAnswer = '';
 const sessionId = globalThis.crypto?.randomUUID?.();

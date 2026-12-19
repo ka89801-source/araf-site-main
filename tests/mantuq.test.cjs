@@ -38,12 +38,12 @@ function setup(t,config={}) {
       case 'aaraf_intake':return config.intakeError ? config.intakeError(secret) : completed(config.plan || plan);
       case 'aaraf_mantuq':return config.response ? config.response(secret,opts) :
         completed({excerpts:[quote,reason]},config.output || [statute]);
-      case 'aaraf_answer':return completed(config.answer || answer);
+      case 'aaraf_answer':return completed(config.answer || answer,params.tools?.[0].type==='mcp' ? config.output || [statute] : []);
       default:throw Error('unexpected call');
     }
   });
   async function run(query='إنهاء عقد العمل وفق المادة ٨١ للعميل السري',sessionId=randomUUID()) {
-    const req={method:'POST',headers:{'x-forwarded-for':randomUUID(),...config.headers},body:{interactive:true,query,sessionId,document:'مستند خاص رقم 12345'}};
+    const req={method:'POST',headers:{'x-forwarded-for':randomUUID(),...config.headers},body:{interactive:true,query,sessionId,document:config.document ?? 'مستند خاص رقم 12345'}};
     const res={headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(value){this.value=value;}};
     await handler(req,res);
     assert.doesNotMatch(JSON.stringify([res.value,res.headers,logs]),new RegExp(token));
@@ -61,8 +61,8 @@ test('labor: isolated Responses research uses the answer model and never sends t
   assert.equal(research.store,false);
   assert.equal(research.model,synthesis.model);
   assert.equal(intake.tools,undefined);
-  assert.equal(synthesis.tools[0].type,'web_search');
-  assert.equal(synthesis.tool_choice,'required');
+  assert.equal(synthesis.tools,undefined);
+  assert.equal(synthesis.tool_choice,undefined);
   assert.deepEqual(research.tools,[{type:'mcp',server_label:'mantuq',server_url:secret,require_approval:'never',
     allowed_tools:['search_everything','find_law','get_article']}]);
   assert.deepEqual(JSON.parse(research.input),{scope:'statutes',topics:['نظام العمل'],article:'81'});
@@ -71,7 +71,10 @@ test('labor: isolated Responses research uses the answer model and never sends t
   assert.equal(JSON.parse(synthesis.input).mantuq_evidence[0].quote,quote);
   assert.equal(value.citations[0].quote,quote);
   assert.equal(value.verification.matched,0);
-  assert.match(value.citations[0].source,/لم تكتمل/);
+  assert.equal(value.citations[0].source,'منطوق');
+  assert.equal(value.verification.supported,1);
+  assert.equal(value.verification.needsReview,false);
+  assert.doesNotMatch(value.content,/مشروط|ملاحظة توثيقية|يتوقف هذا الاستنتاج|لم تكتمل/);
   assert.equal(value.sources.length,0);
   assert.match(value.content,/تتوقف النتيجة/);
 });
@@ -92,7 +95,8 @@ test('commercial dispute: only successful listed documents reach analysis, no fa
   assert.equal(value.citations[1].relevance,relevance);
   assert.match(value.content,/تتوقف النتيجة/);
   assert.doesNotMatch(value.content,/88888/);
-  assert.equal((value.content.match(/ملاحظة توثيقية/g)||[]).length,1);
+  assert.equal(value.verification.needsReview,true);
+  assert.doesNotMatch(value.content,/ملاحظة توثيقية/);
 });
 
 test('family clarification, social chat and no-research follow-up use no MCP calls',async t=>{
@@ -104,6 +108,7 @@ test('family clarification, social chat and no-research follow-up use no MCP cal
   config.plan={...plan,mantuq_scope:'none'};
   await run('أعد ترتيب النقاط فقط');
   assert.equal(calls.length,4);
+  assert.ok(calls.every(c=>!c.tools));
   assert.equal(calls.filter(c=>c.text.format.name==='aaraf_mantuq').length,0);
 });
 
@@ -111,7 +116,9 @@ test('civil compensation: unavailable connector preserves normal official analys
   const {run,calls}=setup(t,{response:secret=>Response.json({error:{message:secret}},{status:502})});
   const {value}=await run('تعويض عن إخلال عقدي');
   assert.equal(calls.length,3);
-  assert.match(value.content,/تعذّر الاتصال بمنطوق/);
+  assert.match(value.content,/لم أتمكن من توثيق/);
+  assert.equal(calls[2].tools[0].type,'web_search');
+  assert.equal(calls[2].tool_choice,'required');
   assert.match(value.content,/تتوقف النتيجة/);
   assert.deepEqual(value.citations,[]);
   assert.equal(value.kind,'answer');
@@ -188,7 +195,8 @@ test('research timeout keeps the official path open and does not release an ambi
   t.mock.method(AbortSignal,'timeout',ms=>ms===15000 ? AbortSignal.abort() : timeout(ms));
   const {value}=await run();
   assert.equal(calls.length,3);
-  assert.match(value.content,/انتهت مهلة البحث/);
+  assert.match(value.content,/لم أتمكن من توثيق/);
+  assert.equal(JSON.parse(logs.find(l=>l[0]==='aaraf.metrics')[1]).mantuq.state,'timeout');
   assert.equal(JSON.parse(logs.find(l=>l[0]==='aaraf.metrics')[1]).mantuq.calls,2);
 });
 
@@ -273,22 +281,60 @@ test('opt-in preview check distinguishes setup from tool use and omits secrets',
   assert.equal(await check(),undefined);
 });
 
+test('public article lookup and explanation share a single final request, with evidence',async t=>{
+  const {run,calls}=setup(t,{document:'',plan:{...plan,factual_basis:'not_material'}});
+  const result=await run('ما حكم المادة 81 من نظام العمل؟');
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].tools,undefined);
+  assert.equal(calls[1].tools[0].type,'mcp');
+  assert.equal(calls[1].text.format.name,'aaraf_answer');
+  assert.equal(result.value.citations[0].source,'منطوق');
+  assert.equal(result.value.verification.supported,1);
+  assert.equal(result.value.verification.matched,0);
+});
+test('unexpected client details never enter direct MCP input, regardless of classification',async t=>{
+  const {run,calls}=setup(t,{document:'',plan:{...plan,factual_basis:'not_material'}});
+  await run('ما حكم المادة 81 من نظام العمل للعميل السري؟');
+  assert.equal(calls.length,3);
+  assert.equal(calls[1].text.format.name,'aaraf_mantuq');
+  assert.doesNotMatch(calls[1].input,/السري/);
+  assert.match(calls[2].input,/السري/);
+});
+test('a search snippet cannot satisfy a direct article request',async t=>{
+  const {run,calls}=setup(t,{document:'',plan:{...plan,factual_basis:'not_material'},output:[call('search_everything',article)]});
+  const {value}=await run('ما حكم المادة 81 من نظام العمل؟');
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].tools[0].type,'web_search');
+  assert.equal(value.citations.length,0);
+});
+
 test('quota response falls back without retriggering MCP on next question',async t=>{
+  const past=Date.now()-120000;
+  t.mock.method(Date,'now',()=>past);
   const {run,calls}=setup(t,{response:()=>completed({excerpts:[]},[{...statute,error:'quota exceeded'}])});
   const first=await run(),next=await run();
-  for(const r of [first,next]) assert.match(r.value.content,/حد الاستخدام/);
+  for(const r of [first,next]) {
+    assert.match(r.value.content,/لم أتمكن من توثيق/);
+    assert.doesNotMatch(r.value.content,/حد الاستخدام|منطوق/);
+  }
+  assert.equal(calls.filter(c=>c.tools?.[0].type==='web_search').length,2);
   assert.equal(calls.filter(c=>c.text.format.name==='aaraf_mantuq').length,1);
 });
 
 test('rolling worker budget reserves concurrent calls and full judgments, expires after 24 hours (no network)',async t=>{
   setup(t);
+  const path=require.resolve('../api/_mantuq');
+  const original=require.cache[path];
+  delete require.cache[path];
+  const isolated=require(path);
+  require.cache[path]=original;
   let now=Date.now()+86400001;
   t.mock.method(Date,'now',()=>now);
   const opts={scope:'both',signal:new AbortController().signal,topics:['نظام العمل'],domains,
     invoke:async()=>{throw Error('ambiguous transport failure');}};
   const attempt=async()=>{
     const metrics={};
-    const value=await connector.research({...opts,metrics});
+    const value=await isolated.research({...opts,metrics});
     return {value,usage:metrics.mantuq};
   };
   const attempts=await Promise.all(Array.from({length:40},attempt));

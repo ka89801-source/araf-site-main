@@ -118,7 +118,8 @@ async function integration(t, returned) {
   assert.ok(calls[1].text.format.schema.required.includes('legal_references'));
   assert.equal(result.kind,'answer');assert.equal(result.verification.needsReview,true);
   assert.match(result.content,/تفاصيل الواقعة/);assert.match(result.content,/<h2>الاحتمالات<\/h2>/);
-  assert.equal(result.content.split('ملاحظة توثيقية').length,2);
+  assert.doesNotMatch(result.content,/ملاحظة توثيقية|مشروط|يتوقف هذا الاستنتاج|المادة \(77\)/);
+  assert.equal((result.content.match(/لم أتمكن من توثيق|تعذّر توثيق/g)||[]).length,1);
   assert.doesNotMatch(result.content,/https?:|missing_source|excerpt_only|unavailable/);
   return result;
 }
@@ -126,9 +127,9 @@ test('incomplete verification preserves the whole report and lists each returned
   const result=await integration(t,true);
   assert.equal(result.sources.length,1); assert.equal(result.verification.findings[0].status,'unavailable');
 });
-test('no official evidence yields a conditional, complete report',async t=>{
+test('no official evidence retains the analysis with one plain-language limitation',async t=>{
   const result=await integration(t,false);
-  assert.equal(result.sources.length,0);assert.match(result.type,/مشروط/);
+  assert.equal(result.sources.length,0);assert.doesNotMatch(result.type,/مشروط/);
   assert.equal(result.verification.findings[0].status,'missing_source');
 });
 test('report formatting removes repeated inline Markdown and raw links before rendering and copying',()=>{
@@ -160,7 +161,7 @@ test('streamed answer survives split UTF-8 packets and yields the same report co
     assert.equal(JSON.parse(options.body).stream,true);
     const item={type:'web_search_call',status:'completed',action:{type:'search',sources:[]}};
     const completed={status:'completed',output:[item],output_text:JSON.stringify({answer:'يبقى التحليل متاحًا.',source_urls:[],legal_references:[]})};
-    const bytes=Buffer.from([{type:'response.output_item.done',item},{type:'response.completed',response:completed}]
+    const bytes=Buffer.from([{type:'response.output_item.done',item},{type:'response.output_text.delta',delta:'سري'},{type:'response.completed',response:completed}]
       .map(e=>'data: '+JSON.stringify(e)+'\r\n\r\n').join(''));
     return new Response(new ReadableStream({start(controller){
       for(let i=0;i<bytes.length;i+=7) controller.enqueue(bytes.subarray(i,i+7));
@@ -170,6 +171,8 @@ test('streamed answer survives split UTF-8 packets and yields the same report co
   const events=[];
   await handler({method:'POST',headers:{accept:'application/x-ndjson'},body:{query:'موضوع قانوني'}},
     {setHeader(){},write(line){this.headersSent=true;events.push(JSON.parse(line));},end(){}});
+  assert.deepEqual(events.slice(0,-1).map(e=>e.stage),['understand','search','analyze','verify']);
+  assert.doesNotMatch(JSON.stringify(events),/سري/);
   assert.equal(calls,2);assert.equal(events.at(-1).kind,'answer');assert.match(events.at(-1).content,/يبقى التحليل/);
 });
 
@@ -190,23 +193,25 @@ test('identical article number from another law remains unattributed',async()=>{
   const result = await verify({answer:'المادة ١٢٠ من نظام العمل. المادة 120 من نظام المعاملات المدنية.'});
   assert.ok(result.missingArticles.some(label=>label.includes('العمل')));
 });
-test('unconfirmed decisive sentence is qualified in place while remaining report survives',async()=>{
+test('unconfirmed reference never injects a sentence before the analysis',async()=>{
   const claim='يمكن تقدير المطالبة على هذا الأساس.';
   const result=await verify({answer:'مقدمة. '+claim+' اجمع المستندات.',
     references:[{...ref,claim_id:'one',claim_text:claim,decisive:true,quote:'عبارة غير واردة في النص الأصلي للنظام نهائيا'}]});
-  assert.match(result.qualifiedAnswer,/مقدمة. يتوقف هذا الاستنتاج/);
+  assert.equal(result.qualifiedAnswer,'مقدمة. '+claim+' اجمع المستندات.');
+  assert.equal(result.needsReview,true);
+  assert.ok(result.note);
   assert.ok(result.qualifiedAnswer.endsWith('اجمع المستندات.'));
   assert.equal(result.findings[0].temporal_status,'unknown');
 });
 test('a matched text cannot establish applicability of a historical version',async()=>{
   const result=await verify({answer:'تتغير النتيجة.',references:[{...ref,claim_text:'تتغير النتيجة.',decisive:true,effective_version:'1440'}]});
   assert.equal(result.findings[0].status,'matched');
-  assert.ok(result.needsReview);assert.match(result.qualifiedAnswer,/وقت الواقعة/);
+  assert.ok(result.needsReview);assert.match(result.note,/يوم الواقعة/);assert.equal(result.qualifiedAnswer,'تتغير النتيجة.');
 });
 
-test('undeclared numbered basis is qualified on its own line',async()=>{
+test('undeclared numbered basis is excluded without losing unrelated steps',async()=>{
   const checked=await verify({answer:'مقدمة.\n- المادة 121 تقرر أساس المطالبة.\nاجمع الفواتير.'});
-  assert.match(checked.qualifiedAnswer,/مقدمة\.\n- بشرط ثبوت/);
+  assert.equal(checked.qualifiedAnswer,'مقدمة.\nاجمع الفواتير.');
   assert.ok(checked.qualifiedAnswer.endsWith('\nاجمع الفواتير.'));
 });
 
@@ -221,11 +226,12 @@ test('an ordinal ending in an unfinished hundreds phrase is not a valid heading'
   assert.equal(_test.checkQuote(text,{...ref,article:'1'}),'excerpt_only');
 });
 
-test('a decisive ninth reference is qualified even when it cites a previously matched number',async()=>{
+test('a decisive ninth reference flags review even when it cites a previously matched number',async()=>{
   const claim='تتحدد النتيجة في هذه الفقرة وحدها.';
   const ninth={...ref,claim_text:claim,decisive:true,quote:'اقتباس مختلف لم يفحص'};
   const result=await verify({references:[...Array(8).fill(ref),ninth],answer:'مقدمة.\n'+claim});
   assert.equal(result.findings.length,8);
   assert.equal(result.matched,8);
-  assert.match(result.qualifiedAnswer,/مقدمة\.\nيتوقف هذا الاستنتاج/);
+  assert.equal(result.qualifiedAnswer,'مقدمة.\n'+claim);
+  assert.ok(result.needsReview && result.note);
 });
