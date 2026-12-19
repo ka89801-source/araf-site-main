@@ -100,15 +100,19 @@ test('commercial dispute: only successful listed documents reach analysis, no fa
 });
 
 test('family clarification, social chat and no-research follow-up use no MCP calls',async t=>{
-  const config={plan:{...plan,action:'conversation',reply:'أهلًا بك'}};
+  const config={plan:{decision:{action:'conversation',reply:'أهلًا بك'}}};
   const {run,calls}=setup(t,config);
   assert.equal((await run('كيف حالك؟')).value.kind,'conversation');
-  config.plan={...plan,action:'ask',open_facts:[{key:'custody',question:'هل صدر حكم حضانة؟',impact:'critical',state:'missing'}]};
+  config.plan={decision:{action:'ask',open_facts:[{key:'custody',question:'هل صدر حكم حضانة؟',impact:'critical',state:'missing'}]}};
   assert.equal((await run('حضانة الطفل بعد الزواج')).value.kind,'clarification');
-  config.plan={...plan,mantuq_scope:'none'};
+  config.plan={decision:{...plan,mantuq_scope:'none'}};
   await run('أعد ترتيب النقاط فقط');
   assert.equal(calls.length,4);
   assert.ok(calls.every(c=>!c.tools));
+  const routes=calls[0].text.format.schema.properties.decision.anyOf;
+  assert.equal(routes.length,3);
+  assert.deepEqual(routes[0].required,['action','reply']);
+  assert.equal(routes[1].properties.mantuq_scope,undefined);
   assert.equal(calls.filter(c=>c.text.format.name==='aaraf_mantuq').length,0);
 });
 
@@ -384,3 +388,14 @@ test('report keeps ordered references, single safe links, copy, print and lawyer
     }
     assert.deepEqual(errors,[]);
   });
+
+test('single article with a heading or nested metadata must remain unambiguous',()=>{
+  const header='## نظام العمل — المادة (81)\n';
+  const read=output=>readMantuqEvidence([{name:'get_article',output}],[quote],domains);
+  assert.equal(read(header+quote)[0].article,'81');
+  assert.equal(read({law:{name:'نظام العمل'},article:{number:81,text:quote}})[0].law,'نظام العمل');
+  assert.deepEqual(read({law:{name:'نظام العمل',is_active:false},article:{number:81,text:quote}}),[]);
+  assert.deepEqual(read(header+'المادة 82\n'+quote),[]);
+  assert.deepEqual(read(header+'ملغى\n'+quote),[]);
+  assert.deepEqual(read(header+'ملخص: '+quote),[]);
+});

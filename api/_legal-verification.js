@@ -309,28 +309,62 @@ function documentRecord(raw,depth=0) {
     if (/^[{["]/.test(text)) {
       try { return documentRecord(JSON.parse(text),depth+1); } catch { return null; }
     }
-    // Plain text is usable only with unambiguous metadata and a labelled body.
-    const entries = [...text.replace(/\*\*/g,'').matchAll(/^(?:[*# -]*)(النظام|اسم النظام|رقم المادة|المادة|رقم الحكم|رقم المبدأ|المحكمة|تاريخ الحكم|الحالة|نص المادة|نص المبدأ|أسباب الحكم|نص الحكم)\s*[:：]\s*(.+)$/gmu)];
-    if (!entries.length || new Set(entries.map(e=>e[1])).size!==entries.length) return null;
-    return Object.fromEntries(entries.map(e=>[e[1],e[2].trim()]));
+    // Support a single labelled record or one Markdown statute heading.
+    // Never infer the article from the query or from an incidental number.
+    if (invalidRecord.test(text)) return null;
+    const cleaned = text.replace(/\*\*/g,'').replace(/^[^\p{L}\p{N}\n]+/gmu,'');
+    const entries = [...cleaned.matchAll(/^(النظام|اسم النظام|رقم المادة|المادة|رقم الحكم|رقم المبدأ|المحكمة|تاريخ الحكم|الحالة|نص المادة|نص المبدأ|أسباب الحكم|نص الحكم)[ \t]*[:：]\s*(.+)$/gmu)];
+    if (new Set(entries.map(e=>e[1])).size!==entries.length) return null;
+    const fields = Object.fromEntries(entries.map(e=>[e[1],e[2].trim()]));
+    if (fields['نص المادة'] || fields['رقم الحكم'] || fields['رقم المبدأ']) return fields;
+    const lines = cleaned.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const headings = lines.slice(0,4).flatMap(l=>l.split(/\s+[—–|-]\s+/));
+    const law = fields['اسم النظام'] || fields['النظام'] || headings.find(l=>/^(?:نظام|لائحة|اللائحة التنفيذية لنظام) /u.test(l));
+    const label = fields['رقم المادة'] || fields['المادة'] || headings.find(l=>/^الماد[ةه]\s/u.test(l));
+    const article = numberOf(label?.replace(/^الماد[ةه]\s*(?:رقم\s*)?/u,''));
+    if (!law || !article || law.length>150) return null;
+    const index = lines.findIndex(l=>l.includes(label));
+    if (index<0 || lines.slice(index+1).some(l=>/^(?:رقم )?الماد[ةه]\s/u.test(l))) return null;
+    return {law,number:article,text:lines.slice(index+1).filter(l=>!l.includes(law) &&
+      !/^(?:الحالة|المصدر|ملاحظة|ملخص|تاريخ|رابط)/u.test(l)).join(' ')};
   }
   if (Array.isArray(raw)) return raw.length===1 ? documentRecord(raw[0],depth+1) : null;
   if (typeof raw!=='object' || raw.error || raw.isError || raw.is_error || raw.success===false ||
       raw.repealed || raw.is_repealed || raw.is_revoked || raw.is_demo || raw.is_summary || raw.is_valid===false || raw.is_active===false || raw.is_current===false ||
       invalidRecord.test([raw.status,raw.law_status,raw.article_status,raw['الحالة']].join(' '))) return null;
   if (raw.type==='text') return documentRecord(raw.text,depth+1);
+  if (raw.article && typeof raw.article==='object' && !Array.isArray(raw.article)) {
+    const item=documentRecord(raw.article,depth+1);
+    if (!item || (raw.law && typeof raw.law==='object' && !documentRecord(raw.law,depth+1))) return null;
+    const law=raw.law_name || (typeof raw.law==='string' ? raw.law : raw.law?.name);
+    if (law && item.law_name && normalize(law)!==normalize(item.law_name)) return null;
+    return {law_name:law,...item};
+  }
   for (const key of ['structuredContent','data','result','content','judgment','article']) {
     if (raw[key] && typeof raw[key]==='object') return documentRecord(raw[key],depth+1);
   }
   return raw;
 }
-function readMantuqEvidence(calls,excerpts,domains) {
+function readMantuqEvidence(calls,excerpts,domains,diagnostics) {
   const records = [];
   const quotes = (Array.isArray(excerpts)?excerpts:[]).slice(0,8)
     .filter(q=>typeof q==='string' && q.trim().length>=30 && q.length<=400 && !unsafeExcerpt.test(q));
   for (const call of calls) {
     if (!['get_article','get_judgment'].includes(call.name) || records.length>=5) continue;
     const doc = documentRecord(call.output);
+    // Preview diagnostics consist only of fixed categories, never the tool payload.
+    if (diagnostics && call.name==='get_article') {
+      const raw=JSON.stringify(call.output || '');
+      diagnostics.shape=[
+        doc ? 'parsed' : 'unread', quotes.length ? 'quoted' : 'noquote',
+        quotes.some(q=>normalize(raw).includes(normalize(q))) ? 'present' : 'absent',
+        /law_name|lawName|law_title|اسم النظام/.test(raw) ? 'law' : 'other',
+        /article_number|article_no|articleNumber|رقم المادة/.test(raw) ? 'id' : 'other',
+        /article_text|articleText|نص المادة/.test(raw) ? 'body' : 'other',
+        /المادة/.test(raw) ? 'heading' : 'other',
+        invalidRecord.test(raw) ? 'flag' : 'clear'
+      ].join('-');
+    }
     if (!doc) continue;
     const get = (...names) => {
       const value = names.map(k=>doc[k]).find(v=>typeof v==='string'||Number.isSafeInteger(v));
@@ -348,7 +382,7 @@ function readMantuqEvidence(calls,excerpts,domains) {
     const record = {id:'M'+(records.length+1),quote:quote.trim(),url:link && publicDocument(link) ? link : null};
     if (statute) {
       const law=get('law_name','lawName','law_title','law','اسم النظام','النظام');
-      const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة').replace(/^الماد[ةه]\s*/u,''));
+      const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة','article').replace(/^الماد[ةه]\s*/u,''));
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
       records.push({...record,kind:'statute',law,article});

@@ -80,6 +80,7 @@ async function run({url,scope,topics,model,signal,domains,invoke,metrics,article
   // Reserve even an ambiguous timeout. Reconcile only after a complete response.
   const reservation = {at:now,calls:count,full:full ? count : 0};
   usage.push(reservation);
+  metrics.mantuq.mode = direct ? 'direct' : 'isolated';
   const timeout = AbortSignal.timeout(direct ? 30000 : 15000);
   try {
     const {data,parsed} = await invoke({
@@ -107,7 +108,8 @@ async function run({url,scope,topics,model,signal,domains,invoke,metrics,article
     const accepted = calls.filter(x=> !failed(x) && allowed.includes(x.name) &&
       (!listing || listing.tools?.some(t=>t.name===x.name)) && !containsSecret(x.output));
     const refs = direct && Array.isArray(parsed?.legal_references) ? parsed.legal_references : [];
-    const records = readMantuqEvidence(accepted,direct ? refs.map(r=>r?.quote) : parsed?.excerpts,domains);
+    const records = readMantuqEvidence(accepted,direct ? refs.map(r=>r?.quote) : parsed?.excerpts,domains,
+      process.env.VERCEL_ENV==='preview' ? metrics.mantuq : undefined);
     metrics.mantuq.used = accepted.map(c=>c.name);
     metrics.mantuq.records = records.length;
     const missing = (cases && !records.some(r=>r.kind==='judgment')) ||
