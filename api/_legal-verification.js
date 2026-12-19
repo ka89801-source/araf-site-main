@@ -354,7 +354,9 @@ function documentRecord(raw,depth=0) {
     if (version && typeof version==='object' && !Array.isArray(version)) {
       const active=documentRecord(version,depth+1);
       if (!active || (item.article_key && active.article_key && active.article_key!==item.article_key)) return null;
-      if (active.article_number && number && numberOf(active.article_number)!==numberOf(number)) return null;
+      const activeNumber=active.article_number ?? active.article_no;
+      if (activeNumber && number && numberOf(activeNumber)!==numberOf(number)) return null;
+      if (active.law_name && result.law_name && normalize(active.law_name)!==normalize(result.law_name)) return null;
       for (const key of Object.keys(active)) {
         if (key!=='article' && bodyKey(key) && !Object.hasOwn(result,key)) result[key]=active[key];
       }
@@ -383,7 +385,7 @@ function statuteBodies(doc,depth=0) {
   if (typeof doc==='string') return doc.length>=30 && doc.length<=MAX_TEXT ? [compact(doc)] : [];
   if (Array.isArray(doc)) return doc.slice(0,80).flatMap(row=>statuteBodies(row,depth+1));
   if (!doc || typeof doc!=='object' || (depth && (doc.law_name || doc.article_number || doc.article_no ||
-      doc.is_repealed || doc.is_summary || doc.is_active===false || invalidRecord.test(doc.status)))) return [];
+      doc.is_repealed || doc.is_summary || doc.is_active===false || doc.is_current===false || invalidRecord.test(doc.status)))) return [];
   return Object.keys(doc).filter(k=>bodyKey(k) || (depth && ['ar','arabic'].includes(k))).flatMap(k=>statuteBodies(doc[k],depth+1));
 }
 // For a specifically requested statute, the provider's text can supply the excerpt
@@ -394,7 +396,7 @@ function articleOpening(body) {
   if (!opening || opening.length<40 || unsafeExcerpt.test(opening) || invalidRecord.test(opening)) return '';
   return opening;
 }
-function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle}={}) {
+function readMantuqEvidence(calls,excerpts,domains,{requestedArticle}={}) {
   const records = [];
   const quotes = (Array.isArray(excerpts)?excerpts:[]).slice(0,8)
     .filter(q=>typeof q==='string' && q.length<=400 && !unsafeExcerpt.test(q) && !invalidRecord.test(q))
@@ -403,10 +405,7 @@ function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle
     if (!['get_article','get_judgment'].includes(call.name) || records.length>=5) continue;
     const doc = documentRecord(call.output);
     const statute = call.name==='get_article';
-    if (!doc) {
-      if (diagnostics && statute) diagnostics.shape='unread';
-      continue;
-    }
+    if (!doc) continue;
     const get = (...names) => {
       const value = names.map(k=>doc[k]).find(v=>typeof v==='string'||Number.isSafeInteger(v));
       return String(value??'').trim();
@@ -422,36 +421,6 @@ function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle
     if (statute) {
       const law=get('law_name','lawName','law_title','law','اسم النظام','النظام','law_name_ar');
       const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة','article','article_num').replace(/^الماد[ةه]\s*/u,''));
-      // Fixed categories only. No tool data, field values or customer identifiers.
-      if (diagnostics) diagnostics.shape = [
-        law ? 'law':'unnamed', article ? 'id':'unnumbered',
-        bodies.length ? 'text':'nobody',
-        exact ? 'literal' : quotes.some(q=>normalize(body).includes(normalize(q))) ? 'variant' : 'absent',
-        quotes.length ? 'quote' : 'none'
-      ].join('-');
-      if (diagnostics && !bodies.length) {
-        const schemaWords=new Set(('article articles law statute system regulation item matn nass matn nass nuss body text content clause clauses name source official reference '+
-          'url link path type id uid title version revision versioned old new original current main data metadata language ar arabic normalized plain full raw '+
-          'clean cleantext md markdown description number num no line lines sequence status state is latest valid active in force deprecated index key parts part display '+
-          'heading label chapter section parent part value doc document code book date hijri public info title short long html paragraph paragraphs string content '+
-          'contenttext amendment amendments amended history repealed has with of the namear notes note clauses as from to lawname legislation page formatted unformatted '+
-          'updated created at english en detail details structure structured tagged markdown tags format unicode pdf content rich order sub textar arabictext '+
-          'repeal abrogated related previous change changes footnotes citation summary citations explanation excerpt originaltext').split(' '));
-        for (const key of ['repealed','is','current','number','slug','repeal','inforce','force','effective','last','data','content','structuredContent','meta','metadata','base','material','exact','response','doc','article','versions','tashkeel','idx','pages','hits','edition','wording','nass','body','raw','copy','word','latin','active','main','heading','text','translated','snapshot','replaced','abrogated','plain','exact','date','amendments','fulltext','fullText','amendment','validity','book','part','num','articleText','nested','law','lawId','type','isError','serial','display']) schemaWords.add(key);
-        const structure=(value,depth=0)=>{
-          if (depth>3 || (typeof value==='string' && value.length>MAX_TEXT)) return 'limit';
-          if (typeof value==='string') {
-            try {if (value.trim().startsWith('[') || value.trim().startsWith('{')) return structure(JSON.parse(value),depth+1);} catch {}
-            return value.length<30 ? 's' : /[ء-ي]{3}/.test(value) ? 'Arabic' : 'Long';
-          }
-          if (!value || typeof value!=='object') return 'n';
-          if (Array.isArray(value)) return 'Arr'+structure(value[0],depth+1);
-          return '('+Object.keys(value).slice(0,18).map(k=>
-            k.split('_').map(word=>schemaWords.has(word) ? word : 'x').slice(0,5).join('_')+'-'+structure(value[k],depth+1)
-          ).join('.')+')';
-        };
-        diagnostics.shape+='-'+structure(call.output).slice(0,450);
-      }
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
       if (!exact && article===requestedArticle && bodies.length===1) record.quote=articleOpening(content);

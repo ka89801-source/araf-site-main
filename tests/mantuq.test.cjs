@@ -286,7 +286,8 @@ test('opt-in preview check distinguishes setup from tool use and omits secrets',
 });
 
 test('public article lookup and explanation share a single final request, with evidence',async t=>{
-  const {run,calls}=setup(t,{document:'',plan:{...plan,factual_basis:'not_material'}});
+  const {run,calls}=setup(t,{document:'',plan:{decision:{...plan,factual_basis:'not_material'}},
+    output:[call('get_article',{article:{law_name:article.law_name,number:81},text:quote})]});
   const result=await run('ما حكم المادة 81 من نظام العمل؟ أحتاج شرحًا مباشرًا.');
   assert.equal(calls.length,2);
   assert.equal(calls[0].tools,undefined);
@@ -425,6 +426,7 @@ test('article metadata can be separate from the text, but never mix amendments o
   assert.equal(read({text:quote})[0].article,'81');
   assert.equal(read({current_version:{text:quote}}).length,1);
   assert.deepEqual(read({current_version:{text:quote,article_key:'other'}}),[]);
+  assert.deepEqual(read({current_version:{text:quote,law_name:'نظام آخر'}}),[]);
   assert.deepEqual(read({article_number:80,text:quote}),[]);
   assert.deepEqual(read({versions:[{is_current:false,text:quote}]}),[]);
   assert.deepEqual(read({versions:[{is_current:true,text:quote},{is_current:true,text:quote}]}),[]);

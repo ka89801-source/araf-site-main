@@ -934,7 +934,7 @@ module.exports = async function handler(req, res) {
       'ms='+ (research?.ms || 0), 'planMs='+Math.round(metrics.plan.ms),
       'answers='+metrics.research.calls, 'tools='+(research?.used || []).join(','),
       'records='+(research?.records || 0), 'mode='+(research?.mode || 'none'),
-      'shape='+(research?.shape || 'none'), 'stage='+stage, 'throttle='+ (metrics.throttle || 'none')
+      'stage='+stage, 'throttle='+ (metrics.throttle || 'none')
     ].join('; '));
   }
   const onClose = () => { if (!res.writableEnded) abort.abort(); };

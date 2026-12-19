@@ -109,7 +109,7 @@ async function run({url,scope,topics,model,signal,domains,invoke,metrics,article
       (!listing || listing.tools?.some(t=>t.name===x.name)) && !containsSecret(x.output));
     const refs = direct && Array.isArray(parsed?.legal_references) ? parsed.legal_references : [];
     const records = readMantuqEvidence(accepted,direct ? refs.map(r=>r?.quote) : parsed?.excerpts,domains,{
-      diagnostics:process.env.VERCEL_ENV==='preview' ? metrics.mantuq : undefined, requestedArticle:article
+      requestedArticle:article
     });
     metrics.mantuq.used = accepted.map(c=>c.name);
     metrics.mantuq.records = records.length;
