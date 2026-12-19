@@ -346,8 +346,19 @@ function documentRecord(raw,depth=0) {
   return raw;
 }
 const compact = value=>value.trim().replace(/\s+/gu,' ');
-const statuteTextKeys = ['article_text','articleText','full_text','نص المادة','text','body','content',
-  'text_ar','article_body','article_content','article_text_ar','original_text','current_text'];
+// The connector can return a plain text field or an ordered collection of
+// paragraphs. A quotation must come from a single paragraph in the latter case.
+const statuteTextKeys = ['نص المادة','النص','النص النظامي','article','paragraphs','clauses','paragraph','parts','sections','items','provisions'];
+const bodyKey = k=>statuteTextKeys.includes(k) ||
+  /^(?:(?:article|original|full|current|ar|arabic|raw|plain|law|statute|formatted|official|clean|legal|normalized|norm)_?)*(?:text|body|content|wording|matn|nass|paragraphs|clauses|segments|parts|paragraph|provisions)(?:_?(?:raw|original|full|current|ar|arabic|plain|cleaned|clean|md|markdown|normalized|norm|formatted|html|with_diacritics|without_diacritics))?$/i.test(k);
+function statuteBodies(doc,depth=0) {
+  if (depth>3) return [];
+  if (typeof doc==='string') return doc.length>=30 && doc.length<=MAX_TEXT ? [compact(doc)] : [];
+  if (Array.isArray(doc)) return doc.slice(0,80).flatMap(row=>statuteBodies(row,depth+1));
+  if (!doc || typeof doc!=='object' || (depth && (doc.law_name || doc.article_number || doc.article_no ||
+      doc.is_repealed || doc.is_summary || doc.is_active===false || invalidRecord.test(doc.status)))) return [];
+  return Object.keys(doc).filter(k=>bodyKey(k) || (depth && ['ar','arabic'].includes(k))).flatMap(k=>statuteBodies(doc[k],depth+1));
+}
 // For a specifically requested statute, the provider's text can supply the excerpt
 // directly. This never promotes a model quotation that failed to match.
 function articleOpening(body) {
@@ -373,7 +384,8 @@ function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle
       const value = names.map(k=>doc[k]).find(v=>typeof v==='string'||Number.isSafeInteger(v));
       return String(value??'').trim();
     };
-    const body = statute ? get(...statuteTextKeys) :
+    const bodies = statute ? statuteBodies(doc) : [];
+    const body = statute ? bodies.find(b=>quotes.some(q=>b.includes(q))) || bodies[0] || '' :
       get('reasoning','أسباب الحكم','principle_text','نص المبدأ','judgment_text','نص الحكم','full_text','text','body','content');
     if (body.length>MAX_TEXT) continue;
     const content = compact(body);
@@ -386,13 +398,19 @@ function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle
       // Fixed categories only. No tool data, field values or customer identifiers.
       if (diagnostics) diagnostics.shape = [
         law ? 'law':'unnamed', article ? 'id':'unnumbered',
-        statuteTextKeys.find(k=>typeof doc[k]==='string') || 'nobody',
+        bodies.length ? 'text':'nobody',
         exact ? 'literal' : quotes.some(q=>normalize(body).includes(normalize(q))) ? 'variant' : 'absent',
         quotes.length ? 'quote' : 'none'
-      ].join('-').replace(/[^\w-]/g,'');
+      ].join('-');
+      if (diagnostics && !bodies.length) {
+        // Expose only known schema words and types. Never return arbitrary keys.
+        const fields = ['article','article_text','text','body','content','data','full_text','original','parts','paragraphs','chunks','clauses','items','sections','text_ar','texts','wording','value','details','version','versions','current','history','status','text_raw','segments','results','provisions','text_plain','content_ar','raw','source','html','markdown','law_name','article_number','article_no','law_title','nass','ar','structure','formatted','full','material','lines','blocks','records','documents'];
+        diagnostics.shape+='-'+fields.filter(f=>Object.hasOwn(doc,f)).map(f=>f+(Array.isArray(doc[f]) ? 'Arr':typeof doc[f]==='object' ? 'Obj':'')).join('.');
+        diagnostics.shape+='-'+Object.values(doc).filter(v=>typeof v==='string' && v.length>=30).length;
+      }
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
-      if (!exact && article===requestedArticle) record.quote=articleOpening(content);
+      if (!exact && article===requestedArticle && bodies.length===1) record.quote=articleOpening(content);
       if (record.quote) records.push({...record,kind:'statute',law,article});
     } else if (exact) {
       const quote=exact;

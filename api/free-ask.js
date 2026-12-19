@@ -673,6 +673,7 @@ const publicWords = new Set(`سؤال عام عن نظام ما هي هو كيف
 النصوص فقط من النص استرجاع أحكام قضائية كاملة ينص تنص السعودي السعودية بالمملكة العربية
 متى لمن تكون يجب يمكن يجوز ينطبق له فيها أو لا إلى خلال بعد قبل حال عندها وقت معنى شروط تفاصيل اشرح لي`.split(/\s+/).map(norm));
 function publicArticleQuestion(query,article) {
+  query=norm(query);
   if (query.length>350 || /[^\p{Script=Arabic}\s،؟.?:0-9]/u.test(query)) return null;
   const words = query.trim().split(/[\s،؟.?:]+/u).filter(Boolean);
   if (words.some(w=>w!==article && !researchVocabulary.has(norm(w)) && !publicWords.has(norm(w)))) return null;
