@@ -338,7 +338,28 @@ function documentRecord(raw,depth=0) {
     if (!item || (raw.law && typeof raw.law==='object' && !documentRecord(raw.law,depth+1))) return null;
     const law=raw.law_name || (typeof raw.law==='string' ? raw.law : raw.law?.name);
     if (law && item.law_name && normalize(law)!==normalize(item.law_name)) return null;
-    return {law_name:law,...item};
+    // Some envelopes hold only identifiers in article and the current text
+    // alongside it. Refuse conflicting identifiers or multiple current versions.
+    const parentNumber = raw.article_number ?? raw.article_no ?? raw.number;
+    const number = item.article_number ?? item.article_no ?? item.number;
+    if (parentNumber && number && numberOf(parentNumber)!==numberOf(number)) return null;
+    const result={law_name:law,...item};
+    if (number==null && parentNumber!=null) result.article_number=parentNumber;
+    for (const key of Object.keys(raw)) {
+      if (key!=='article' && bodyKey(key) && !Object.hasOwn(result,key)) result[key]=raw[key];
+    }
+    const versions=Array.isArray(raw.versions) ? raw.versions.filter(v=>v?.is_current===true) : [];
+    if (versions.length>1) return null;
+    const version=raw.current_version || versions[0];
+    if (version && typeof version==='object' && !Array.isArray(version)) {
+      const active=documentRecord(version,depth+1);
+      if (!active || (item.article_key && active.article_key && active.article_key!==item.article_key)) return null;
+      if (active.article_number && number && numberOf(active.article_number)!==numberOf(number)) return null;
+      for (const key of Object.keys(active)) {
+        if (key!=='article' && bodyKey(key) && !Object.hasOwn(result,key)) result[key]=active[key];
+      }
+    }
+    return result;
   }
   for (const key of ['structuredContent','data','result','content','judgment','article']) {
     if (raw[key] && typeof raw[key]==='object') return documentRecord(raw[key],depth+1);
@@ -355,7 +376,7 @@ const bodyKey = key=>{
   if (statuteTextKeys.has(name)) return true;
   const tokens=name.split('_');
   return tokens.some(k=>['text','body','content'].includes(k)) &&
-    tokens.every(k=>/^(?:article|original|full|current|ar|arabic|raw|plain|law|statute|formatted|official|clean|legal|normalized|norm|text|body|content|cleaned|md|markdown|with|without|diacritics|verbatim|source|unformatted|display|txt|tashkeel|as|is)$/i.test(k));
+    tokens.every(k=>/^(?:article|original|full|current|ar|arabic|raw|plain|law|statute|formatted|official|clean|legal|normalized|norm|text|body|content|version|effective|in|force|active|latest|cleaned|md|markdown|with|without|diacritics|verbatim|source|unformatted|display|txt|tashkeel|as|is)$/i.test(k));
 };
 function statuteBodies(doc,depth=0) {
   if (depth>3) return [];
@@ -416,10 +437,20 @@ function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle
           'contenttext amendment amendments amended history repealed has with of the namear notes note clauses as from to lawname legislation page formatted unformatted '+
           'updated created at english en detail details structure structured tagged markdown tags format unicode pdf content rich order sub textar arabictext '+
           'repeal abrogated related previous change changes footnotes citation summary citations explanation excerpt originaltext').split(' '));
-        diagnostics.shape+='-'+Object.keys(doc).slice(0,18).map(k=>
-          k.split('_').map(word=>schemaWords.has(word) ? word : 'x').slice(0,5).join('_')+
-          (Array.isArray(doc[k]) ? 'Arr' : typeof doc[k]==='object' ? 'Obj' : typeof doc[k]==='string' && doc[k].length>=30 ? 'Long' : '')
-        ).join('.');
+        for (const key of ['repealed','is','current','number','slug','repeal','inforce','force','effective','last','data','content','structuredContent','meta','metadata','base','material','exact','response','doc','article','versions','tashkeel','idx','pages','hits','edition','wording','nass','body','raw','copy','word','latin','active','main','heading','text','translated','snapshot','replaced','abrogated','plain','exact','date','amendments','fulltext','fullText','amendment','validity','book','part','num','articleText','nested','law','lawId','type','isError','serial','display']) schemaWords.add(key);
+        const structure=(value,depth=0)=>{
+          if (depth>3 || (typeof value==='string' && value.length>MAX_TEXT)) return 'limit';
+          if (typeof value==='string') {
+            try {if (value.trim().startsWith('[') || value.trim().startsWith('{')) return structure(JSON.parse(value),depth+1);} catch {}
+            return value.length<30 ? 's' : /[ء-ي]{3}/.test(value) ? 'Arabic' : 'Long';
+          }
+          if (!value || typeof value!=='object') return 'n';
+          if (Array.isArray(value)) return 'Arr'+structure(value[0],depth+1);
+          return '('+Object.keys(value).slice(0,18).map(k=>
+            k.split('_').map(word=>schemaWords.has(word) ? word : 'x').slice(0,5).join('_')+'-'+structure(value[k],depth+1)
+          ).join('.')+')';
+        };
+        diagnostics.shape+='-'+structure(call.output).slice(0,450);
       }
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;

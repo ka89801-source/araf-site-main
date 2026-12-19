@@ -418,3 +418,14 @@ test('provider paragraphs remain separated and cannot borrow a quote from commen
   assert.deepEqual(read({summary:quote,previous_text:quote}),[]);
   assert.deepEqual(read({paragraphs:quote.split(' ')}),[]);
 });
+
+test('article metadata can be separate from the text, but never mix amendments or identifiers',()=>{
+  const metadata={law_name:article.law_name,number:81,article_key:'unit-test'};
+  const read=body=>readMantuqEvidence([call('get_article',{article:metadata,...body})],[quote],domains);
+  assert.equal(read({text:quote})[0].article,'81');
+  assert.equal(read({current_version:{text:quote}}).length,1);
+  assert.deepEqual(read({current_version:{text:quote,article_key:'other'}}),[]);
+  assert.deepEqual(read({article_number:80,text:quote}),[]);
+  assert.deepEqual(read({versions:[{is_current:false,text:quote}]}),[]);
+  assert.deepEqual(read({versions:[{is_current:true,text:quote},{is_current:true,text:quote}]}),[]);
+});
