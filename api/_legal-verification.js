@@ -348,9 +348,15 @@ function documentRecord(raw,depth=0) {
 const compact = value=>value.trim().replace(/\s+/gu,' ');
 // The connector can return a plain text field or an ordered collection of
 // paragraphs. A quotation must come from a single paragraph in the latter case.
-const statuteTextKeys = ['نص المادة','النص','النص النظامي','article','paragraphs','clauses','paragraph','parts','sections','items','provisions'];
-const bodyKey = k=>statuteTextKeys.includes(k) ||
-  /^(?:(?:article|original|full|current|ar|arabic|raw|plain|law|statute|formatted|official|clean|legal|normalized|norm)_?)*(?:text|body|content|wording|matn|nass|paragraphs|clauses|segments|parts|paragraph|provisions)(?:_?(?:raw|original|full|current|ar|arabic|plain|cleaned|clean|md|markdown|normalized|norm|formatted|html|with_diacritics|without_diacritics))?$/i.test(k);
+const statuteTextKeys = new Set(['نص المادة','النص','النص النظامي','article','paragraphs','clauses','paragraph',
+  'parts','sections','items','provisions','nass','matn','wording','article_nass','article_matn','article_wording']);
+const bodyKey = key=>{
+  const name=key.replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase();
+  if (statuteTextKeys.has(name)) return true;
+  const tokens=name.split('_');
+  return tokens.some(k=>['text','body','content'].includes(k)) &&
+    tokens.every(k=>/^(?:article|original|full|current|ar|arabic|raw|plain|law|statute|formatted|official|clean|legal|normalized|norm|text|body|content|cleaned|md|markdown|with|without|diacritics|verbatim|source|unformatted|display|txt|tashkeel|as|is)$/i.test(k));
+};
 function statuteBodies(doc,depth=0) {
   if (depth>3) return [];
   if (typeof doc==='string') return doc.length>=30 && doc.length<=MAX_TEXT ? [compact(doc)] : [];
@@ -403,10 +409,17 @@ function readMantuqEvidence(calls,excerpts,domains,{diagnostics,requestedArticle
         quotes.length ? 'quote' : 'none'
       ].join('-');
       if (diagnostics && !bodies.length) {
-        // Expose only known schema words and types. Never return arbitrary keys.
-        const fields = ['article','article_text','text','body','content','data','full_text','original','parts','paragraphs','chunks','clauses','items','sections','text_ar','texts','wording','value','details','version','versions','current','history','status','text_raw','segments','results','provisions','text_plain','content_ar','raw','source','html','markdown','law_name','article_number','article_no','law_title','nass','ar','structure','formatted','full','material','lines','blocks','records','documents'];
-        diagnostics.shape+='-'+fields.filter(f=>Object.hasOwn(doc,f)).map(f=>f+(Array.isArray(doc[f]) ? 'Arr':typeof doc[f]==='object' ? 'Obj':'')).join('.');
-        diagnostics.shape+='-'+Object.values(doc).filter(v=>typeof v==='string' && v.length>=30).length;
+        const schemaWords=new Set(('article articles law statute system regulation item matn nass matn nass nuss body text content clause clauses name source official reference '+
+          'url link path type id uid title version revision versioned old new original current main data metadata language ar arabic normalized plain full raw '+
+          'clean cleantext md markdown description number num no line lines sequence status state is latest valid active in force deprecated index key parts part display '+
+          'heading label chapter section parent part value doc document code book date hijri public info title short long html paragraph paragraphs string content '+
+          'contenttext amendment amendments amended history repealed has with of the namear notes note clauses as from to lawname legislation page formatted unformatted '+
+          'updated created at english en detail details structure structured tagged markdown tags format unicode pdf content rich order sub textar arabictext '+
+          'repeal abrogated related previous change changes footnotes citation summary citations explanation excerpt originaltext').split(' '));
+        diagnostics.shape+='-'+Object.keys(doc).slice(0,18).map(k=>
+          k.split('_').map(word=>schemaWords.has(word) ? word : 'x').slice(0,5).join('_')+
+          (Array.isArray(doc[k]) ? 'Arr' : typeof doc[k]==='object' ? 'Obj' : typeof doc[k]==='string' && doc[k].length>=30 ? 'Long' : '')
+        ).join('.');
       }
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
