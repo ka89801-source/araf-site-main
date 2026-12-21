@@ -25,13 +25,14 @@ export function showLawyers(lawyers) {
       layout();
     }, {once:true});
     image.src = new URL(photo, import.meta.url).href;
-    item.append(image, name);
+    item.append(image);
     if (typeof lawyer.role === 'string' && lawyer.role.trim()) {
       const role = document.createElement('span');
       role.className = 'wl-team-role';
       role.textContent = lawyer.role.trim();
       item.append(role);
     }
+    item.append(name);
     list.append(item);
   }
   if (!list.childElementCount) return;

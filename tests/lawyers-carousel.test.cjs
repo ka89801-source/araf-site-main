@@ -71,10 +71,11 @@ test('lawyers strip handles empty, single, broken and looping lists, RTL input a
     await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
     assert.match(await section.innerText(), /أسماء افتراضية/);
     await moving();
-    entries = [{name:'فحص القائمة المعتمدة',photo:'qa-1.webp'}];
+    entries = [{name:'فحص القائمة المعتمدة',role:'مستشار عمالي',photo:'qa-1.webp'}];
     await page.reload();
     await portraits.first().waitFor();
     assert.equal(await portraits.count(), 1);
+    assert.equal(await section.locator('li').innerText(), 'مستشار عمالي\nفحص القائمة المعتمدة');
     assert.doesNotMatch(await section.innerText(), /أسماء افتراضية/);
     await open(1);
     assert.equal(await section.locator('img').count(), 1);

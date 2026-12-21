@@ -4,8 +4,8 @@ import {showLawyers} from './carousel.js';
 // { name: 'الاسم الكامل', role: 'الصفة المهنية', photo: 'filename.webp' },
 // لتحضير الصورة من خارج المستودع شغّل node ops/prepare-lawyer-photo.cjs INPUT filename.webp
 const lawyers = [
-  { name: 'المحامي سُهيل الشهري', photo: 'suhail-alshahri.webp' },
-  { name: 'المحامية إشراق عبده', photo: 'ishraq-abduh.webp' },
+  { name: 'سُهيل الشهري', role: 'محامي', photo: 'suhail-alshahri.webp' },
+  { name: 'إشراق عبده', role: 'محامية', photo: 'ishraq-abduh.webp' },
   { name: 'عبد الرحمن آل عزيز', role: 'مستشار عمالي', photo: 'abdulrahman-alaziz.webp' },
 ];
 
