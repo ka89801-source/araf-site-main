@@ -26,6 +26,12 @@ export function showLawyers(lawyers) {
     }, {once:true});
     image.src = new URL(photo, import.meta.url).href;
     item.append(image, name);
+    if (typeof lawyer.role === 'string' && lawyer.role.trim()) {
+      const role = document.createElement('span');
+      role.className = 'wl-team-role';
+      role.textContent = lawyer.role.trim();
+      item.append(role);
+    }
     list.append(item);
   }
   if (!list.childElementCount) return;

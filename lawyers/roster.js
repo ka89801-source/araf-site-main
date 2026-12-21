@@ -1,11 +1,12 @@
 import {showLawyers} from './carousel.js';
 
-// أضف صفًا لكل محامٍ بالترتيب المطلوب. ضع الصور المعتمدة فقط في هذا المجلد.
-// { name: 'الاسم الكامل', photo: 'filename.webp' },
+// أضف أعضاء الفريق بالترتيب المطلوب، مع صورهم المعتمدة. حقل role اختياري.
+// { name: 'الاسم الكامل', role: 'الصفة المهنية', photo: 'filename.webp' },
 // لتحضير الصورة من خارج المستودع شغّل node ops/prepare-lawyer-photo.cjs INPUT filename.webp
 const lawyers = [
   { name: 'المحامي سُهيل الشهري', photo: 'suhail-alshahri.webp' },
   { name: 'المحامية إشراق عبده', photo: 'ishraq-abduh.webp' },
+  { name: 'عبد الرحمن آل عزيز', role: 'مستشار عمالي', photo: 'abdulrahman-alaziz.webp' },
 ];
 
 const previewHost = 'araf-site-main-git-dev-aaraf-ai-v1-ka89801-sources-projects.vercel.app';
