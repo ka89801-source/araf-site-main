@@ -499,6 +499,7 @@ function send(origin) {
     ], {duration:210,easing:'cubic-bezier(.2,.8,.25,1)'});
   }
   draft = {row,text,index,record,payload:{sessionId,query,turns:next,document:documentText,interactive:true,
+    pendingTopics:pending?.pendingTopics || [],
     recentChat:recentChat.slice(),revision:record ? text : '',revisionIndex:record ? index : null}};
   if (record) closeEdit();
   if (documentText && fileChanged && !record) {

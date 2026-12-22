@@ -119,7 +119,7 @@ test('homepage legal problem journeys reach the operational table once after a l
   const browser = await chromium.launch({executablePath:process.env.AARAF_CHROMIUM, args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
   try {
     for (const width of [360,768,1366]) {
-      const page = await browser.newPage({viewport:{width,height:800}, reducedMotion:'reduce'});
+      const page = await browser.newPage({viewport:{width,height:800}, hasTouch:width<600, isMobile:width<600, reducedMotion:'reduce'});
       const draft = 'اختبار وصف مختلف بعرض ' + width;
       const details = draft + ' بعد التعديل';
       const errors = [];
@@ -149,7 +149,7 @@ test('homepage legal problem journeys reach the operational table once after a l
       assert.equal(box.height, servicesBox.height);
       assert.ok(box.y >= 0 && box.y + box.height <= 800, 'primary action in first viewport');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await start.click();
+      if(width<600) await start.tap(); else await start.click();
       assert.equal(await description.isVisible(), true);
       assert.equal(await page.evaluate(() => document.activeElement.id), 'homeDetails');
       assert.equal(await form.locator('.home-order-price').isVisible(), false);
@@ -157,7 +157,7 @@ test('homepage legal problem journeys reach the operational table once after a l
       await description.fill(draft);
       await form.locator('.home-order-close').click();
       assert.equal(await form.isVisible(), false);
-      await start.click();
+      if(width<600) await start.tap(); else await start.click();
       assert.equal(await description.inputValue(), draft);
       await page.locator('#homeFullName').fill('اسم تجريبي');
       await page.locator('#homePhone').fill('0501234567');
@@ -199,185 +199,12 @@ test('homepage legal problem journeys reach the operational table once after a l
   } finally { await browser.close(); }
 });
 
-const businessName = 'طلب اشتراك أعراف للأعمال';
-test('business requests validate contact data and ignore client-supplied price and activation', async () => {
-  const payload = {...order(), service_name:businessName, organization:'متجر تجريبي',
-    price:1, service_type:'مراجعة عقد', status:'completed', payment_status:'paid', source:'direct_services'};
-  for (const invalid of [
-    {customer_name:'123'}, {customer_phone:'055'}, {organization:'   '}, {organization:'أ'.repeat(161)},
-    {email:'bad@address'}, {email:'a@bad..com'}, {activity:'سطر\nآخر'}, {notes:'ن'.repeat(1501)}, {attachments:[samples[0]]}
-  ]) assert.equal((await send('service',{...payload,...invalid})).code,400);
-  breakSave = true;
-  try {
-    const failed = await send('service',payload);
-    assert.equal(failed.code,503);
-    assert.equal(failed.data.success,false);
-  } finally { breakSave = false; }
-  const [a,b] = await Promise.all([send('service',payload),send('service',payload)]);
-  assert.equal(a.code,200);
-  assert.equal(b.code,200);
-  assert.equal(a.data.request.id,b.data.request.id);
-  const saved = await db.query('select service_type,price,status,payment_status,source,details from service_requests where id=$1',[a.data.request.id]);
-  assert.equal(saved.rows.length,1);
-  const {details,...record} = saved.rows[0];
-  assert.deepEqual(record,{service_type:businessName,price:500,status:'new',payment_status:'manual_pending',
-    source:'home_business_subscription'});
-  assert.match(details,/^اسم المنشأة: متجر تجريبي\n/);
-  assert.match(details,/3 أشهر، 500 ريال شهريًا، الإجمالي 1500 ريال/);
-  for (const term of ['ثلاث استشارات','عقدين أو وثيقتين','اعتراضين كحد أقصى','المتعثرين','15%','شروط الإنهاء','اعتماد الحد الشهري']) {
-    assert.ok(details.includes(term));
-  }
-});
-
-test('homepage business application reaches the order queue exactly once, including a lost response and retry', {
-  skip: !process.env.AARAF_CHROMIUM && 'Set AARAF_CHROMIUM for browser integration'
-}, async () => {
-  const {chromium} = require('playwright-core');
-  const path = require('node:path');
-  const browser = await chromium.launch({executablePath:process.env.AARAF_CHROMIUM,args:['--no-sandbox','--disable-gpu']});
-  try {
-    for (const width of [320,375,390,430,640,768,1000,1366]) {
-      const page = await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce',isMobile:width<600,hasTouch:width<600});
-      page.setDefaultTimeout(5000);
-      const errors = [], requests = [], beforePosts = posts;
-      const company = 'منشأة الاختبار ' + width;
-      page.on('pageerror',e=>errors.push(e.message));
-      await page.route('**/*',async route=>{
-        const url = new URL(route.request().url());
-        if (url.hostname!=='test.local') return route.abort();
-        if (url.pathname==='/api/create-service-request') {
-          const body = route.request().postDataJSON();
-          requests.push(body);
-          const result = await send('service',body);
-          if (requests.length===1) return route.abort();
-          return route.fulfill({status:result.code,json:result.data});
-        }
-        return route.fulfill({path:path.join(__dirname,'..',url.pathname)});
-      });
-      await page.goto('https://test.local/home.html');
-      await page.locator('#wlMenuBtn').click();
-      await page.locator('#wlPagesDropdown a[href="#business"]').click();
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      const start = page.getByRole('button',{name:'اطلب الاشتراك',exact:true});
-      assert.equal(await page.locator('#abb-title').textContent(),'أدر أعمالك، ودع الأمور القانونية لنا.');
-      assert.deepEqual(await page.locator('.abb-benefits h3').allTextContents(),[
-        'اتخذ قراراتك بثقة.','وقّع عقودك وأنت مطمئن.','لا تدع مستحقاتك تضيع.','دافع عن منشأتك أمام المخالفات الحكومية.'
-      ]);
-      const offer = await page.locator('.abb-inner').innerText();
-      assert.doesNotMatch(offer,/أشهر|1,?500|التزام سنوي/);
-      for (const term of ['ثلاث استشارات','عقدين أو وثيقتين','عملائك المتعثرين','اعتراضين شهريًا','15%']) {
-        assert.ok(offer.includes(term));
-      }
-      assert.equal(await page.locator('.abb-price strong').innerText(),'500');
-      const layout = await page.locator('.abb-inner').evaluate(el=>{
-        const [lead,terms,deal]=Array.from(el.children,n=>n.getBoundingClientRect());
-        return {beside:terms.right<=lead.left,sidePrice:deal.right<=terms.left,
-          below:deal.top>=terms.bottom,overflow:el.scrollWidth>el.clientWidth};
-      });
-      assert.deepEqual(layout,{beside:width>=1000,sidePrice:width>=1000,below:width<1000,overflow:false});
-      await page.evaluate(()=>{
-        window.plans=[];
-        document.addEventListener('araf:subscribe',e=>window.plans.push(e.detail));
-      });
-      if (width<600) {
-        await page.evaluate(()=>{
-          const action=document.querySelector('.abb-deal').getBoundingClientRect();
-          const contact=document.getElementById('arafWhatsapp').getBoundingClientRect();
-          window.scrollBy({top:action.bottom-contact.bottom,behavior:'instant'});
-        });
-        const contact=page.locator('#arafWhatsapp');
-        await contact.waitFor({state:'hidden'});
-        await page.locator('.abb-deal').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-        await contact.waitFor({state:'visible'});
-      }
-      const form = page.locator('#businessForm');
-      const submit = form.locator('button[type=submit]');
-      await start.click();
-      assert.deepEqual(await page.evaluate(()=>window.plans),[
-        {product:'araf-business',plan:'araf-business-monthly',price:500,currency:'SAR',period:'monthly'}
-      ]);
-      assert.match(await form.locator('#businessCost').innerText(),/500 ريال شهريًا لمدة ثلاثة أشهر، بإجمالي 1,500 ريال/);
-      assert.match(await form.locator('#businessNote').innerText(),/شروط الإنهاء قبل التعاقد والدفع/);
-      const terms = page.locator('#businessTerms');
-      assert.equal(await terms.isVisible(),false);
-      await page.locator('#businessTermsToggle').click();
-      assert.equal(await terms.locator('li:visible').count(),7);
-      assert.match(await terms.innerText(),/الحدّ الشهري.*قبل التعاقد/);
-      await page.locator('#businessTermsToggle').click();
-      assert.equal(await form.locator('input:required').count(),3);
-      assert.equal(await form.locator('input[type=file]').count(),0);
-      await page.fill('#businessName','صاحب الطلب');
-      await page.fill('#businessOrg',company);
-      await page.fill('#businessPhone','0500');
-      await submit.click();
-      assert.equal(requests.length,0);
-      await page.keyboard.press('Escape');
-      await start.click();
-      assert.equal(await page.inputValue('#businessOrg'),company);
-      await page.fill('#businessPhone','+٩٦٦ ٥٠ ١٢٣ ٤٥٦٧');
-      await form.locator('#businessOptional summary').click();
-      await page.fill('#businessActivity','تجزئة');
-      await page.fill('#businessEmail','test@example.com');
-      await page.fill('#businessNotes','مراجعة عقد توريد');
-      if (width<600) {
-        await page.setViewportSize({width,height:335});
-        await page.waitForFunction(()=>{
-          const area = document.querySelector('.business-fields').getBoundingClientRect();
-          const input = document.querySelector('#businessNotes').getBoundingClientRect();
-          const button = document.querySelector('#businessForm button').getBoundingClientRect();
-          return input.top>=area.top && input.bottom<=area.bottom && button.bottom<=innerHeight;
-        });
-      }
-      await submit.evaluate(button=>{button.click();button.click();});
-      await page.locator('#businessError:not(:empty)').waitFor();
-      assert.equal(requests.length,1);
-      assert.equal(await page.locator('#businessSuccess').isVisible(),false);
-      assert.equal(await page.inputValue('#businessNotes'),'مراجعة عقد توريد');
-      await submit.click();
-      await page.locator('#businessSuccess').waitFor();
-      assert.equal(requests.length,2);
-      assert.equal(requests[0].submission_id,requests[1].submission_id);
-      assert.equal(posts,beforePosts+1);
-      const {rows} = await db.query(`
-        select s.*,r.created_at,r.notice from public.service_requests s
-        join aaraf_intake.receipts r on r.record_id=s.id::text and r.kind='service'
-        where service_name=$1 and details like $2`,[businessName,'%'+company+'%']);
-      assert.equal(rows.length,1);
-      const row=rows[0];
-      assert.equal(row.customer_name,'صاحب الطلب');
-      assert.equal(row.customer_phone,'0501234567');
-      assert.equal(requests[0].price,500);
-      assert.equal(row.price,500);
-      assert.match(row.details,/3 أشهر، 500 ريال شهريًا، الإجمالي 1500 ريال/);
-      assert.equal(row.source,'home_business_subscription');
-      assert.equal(row.status,'new');
-      assert.equal(row.payment_status,'manual_pending');
-      assert.equal(row.notice,'sent');
-      assert.ok(row.created_at);
-      assert.deepEqual(row.attachments,[]);
-      for(const field of [company,'تجزئة','test@example.com','مراجعة عقد توريد'])assert.ok(row.details.includes(field));
-      const tracking = await page.evaluate(()=>JSON.stringify(window.dataLayer));
-      assert.doesNotMatch(tracking,/0501234567|test@example|صاحب الطلب|منشأة الاختبار|مراجعة عقد توريد/);
-      await page.locator('#businessSuccess button').click();
-      assert.equal(await page.locator('#businessDialog').isVisible(),false);
-      if (width===1366) {
-        // The three required fields alone suffice. A retry after a confirmed
-        // submission in the same tab must not create another order.
-        for (let n=0;n<2;n++) {
-          await start.click();
-          await page.fill('#businessName','اسم تجريبي');
-          await page.fill('#businessOrg','منشأة بلا إضافات');
-          await page.fill('#businessPhone','0501234567');
-          await submit.click();
-          await page.locator('#businessSuccess button').click();
-        }
-        assert.equal(requests[2].submission_id,requests[3].submission_id);
-        assert.equal(posts,beforePosts+2);
-        const minimal = await db.query('select details from service_requests where details like $1',['اسم المنشأة: منشأة بلا إضافات\n%']);
-        assert.equal(minimal.rows.length,1);
-      }
-      assert.deepEqual(errors,[]);
-      await page.close();
-    }
-  } finally {await browser.close();}
+test('retired business form cannot create a new order from an old page', async () => {
+  const before = posts;
+  const payload = {...order(),service_name:'طلب اشتراك أعراف للأعمال',organization:'متجر تجريبي'};
+  assert.equal((await send('service',payload)).code,400);
+  assert.equal(posts,before);
+  const home = fs.readFileSync(require.resolve('../home.html'),'utf8');
+  assert.doesNotMatch(home,/أعراف للأعمال|#business|businessDialog|business\.js|araf-business-band/);
+  assert.match(home,/نخبة من المحامين والمستشارين <em>في خدمتك<\/em>/);
 });

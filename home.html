@@ -562,7 +562,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       transition:transform .3s var(--ease),box-shadow .3s var(--ease),background .3s var(--ease),border-color .3s var(--ease);
     }
 
-    .wl-hero-actions button.wl-btn{line-height:inherit}
+    .wl-hero-actions button.wl-btn{line-height:inherit;touch-action:manipulation}
+    .wl-hero-actions.wl-reveal{transform:none}
+    #lawyers-title{text-wrap:balance}
+    #lawyers-title em{white-space:nowrap}
     .wl-btn svg{width:17px;height:17px;transition:transform .3s var(--ease)}
     .wl-btn:hover svg{transform:translateX(-4px)}
 
@@ -2639,185 +2642,13 @@ appearance:none;
     font-size:12.5px;
   }
 }  
-    /* أعراف للأعمال */
-    #business{margin-block-start:64px}
-    #business,.abb{scroll-margin-block-start:56px}
-    .abb{
-      --abb-ink:#16303D;
-      --abb-petrol:#1B3A4B;
-      --abb-teal:#4E7A8A;
-      --abb-gold:#9C7B45;
-      --abb-gold-soft:#C9A96E;
-      --abb-muted:#5D6C74;
-      --abb-paper:#FCFCFA;
-      --abb-rule:rgba(27,58,75,.12);
-      --abb-cta:#F3EEE4;
-      --abb-font:"IBM Plex Sans Arabic","Tajawal",system-ui,-apple-system,"Segoe UI",sans-serif;
-      display:block;color:var(--abb-ink);font-family:var(--abb-font);
-      direction:rtl;text-align:right;line-height:1.6;
-      -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-    }
-    .abb *,.abb *::before,.abb *::after{box-sizing:border-box;margin:0;padding:0}
-    .abb .abb-inner{
-      max-width:1180px;margin-inline:auto;background:var(--abb-paper);
-      display:grid;grid-template-areas:"lead" "terms" "deal";
-    }
-    .abb .abb-lead{grid-area:lead;padding:36px 24px 0}
-    .abb .abb-brand{font-size:13px;font-weight:600;color:var(--abb-gold)}
-    .abb .abb-brand span{font-weight:400;color:var(--abb-muted);margin-inline-start:10px}
-    .abb .abb-title{
-      font-family:inherit;margin-top:12px;font-size:clamp(24px,6.5vw,28px);text-wrap:balance;
-      line-height:1.35;font-weight:600;letter-spacing:0;color:var(--abb-petrol);
-    }
-    .abb .abb-title span{color:var(--abb-teal)}
-    .abb .abb-desc{margin-top:8px;font-size:15.5px;color:var(--abb-muted)}
-    .abb .abb-terms{grid-area:terms;padding:22px 24px 26px}
-    .abb .abb-benefits{list-style:none;display:grid;gap:16px 28px}
-    .abb .abb-benefits h3{
-      font:600 16.5px/1.6 var(--abb-font);color:var(--abb-petrol);text-wrap:balance;
-      text-decoration:underline;text-decoration-color:var(--abb-gold-soft);
-      text-decoration-thickness:1.5px;text-underline-offset:5px;text-decoration-skip-ink:none;
-    }
-    .abb .abb-benefits p{margin-top:6px;font-size:14.5px;line-height:1.65;text-wrap:pretty}
-    .abb .abb-more{margin-top:16px;font-size:14.5px;font-weight:500;color:var(--abb-teal);text-wrap:pretty}
-    .abb .abb-deal{
-      grid-area:deal;background:var(--abb-petrol);color:#fff;padding:20px 24px;
-      display:grid;grid-template-columns:1fr auto;grid-template-areas:"price cta";
-      align-items:center;column-gap:16px;
-    }
-    .abb .abb-price{grid-area:price;display:flex;align-items:baseline;gap:7px}
-    .abb .abb-price strong{
-      font-size:27px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums lining-nums;
-    }
-    .abb .abb-price span{font-size:13.5px;color:rgba(255,255,255,.72)}
-    .abb .abb-cta{
-      grid-area:cta;appearance:none;-webkit-appearance:none;border:0;
-      font:inherit;font-size:15px;font-weight:600;line-height:1;
-      color:var(--abb-petrol);background:var(--abb-cta);
-      padding:14px 20px;border-radius:6px;cursor:pointer;
-      display:inline-flex;align-items:center;justify-content:center;gap:10px;
-      white-space:nowrap;transition:background-color .2s ease,transform .2s ease;
-    }
-    .abb .abb-cta span{display:inline-block;transition:transform .25s ease}
-    .abb .abb-cta:hover{background:#fff}
-    .abb .abb-cta:hover span{transform:translateX(-3px)}
-    .abb .abb-cta:active{transform:translateY(1px)}
-    .abb .abb-cta:focus-visible{outline:2px solid var(--abb-gold-soft);outline-offset:3px}
-    .abb.abb-js .abb-benefits h3{text-decoration-color:transparent;transition:text-decoration-color .8s ease}
-    .abb.abb-js.abb-in .abb-benefits h3{text-decoration-color:var(--abb-gold-soft)}
-    @media(max-width:639px){
-      .abb .abb-lead{padding-top:26px}
-      .abb .abb-terms{padding-block:18px 22px}
-      .abb .abb-benefits{gap:14px}
-    }
-    @media(max-width:359px){
-      .abb .abb-lead,.abb .abb-terms{padding-inline:16px}
-      .abb .abb-deal{padding-inline:16px;column-gap:10px}
-      .abb .abb-cta{padding-inline:14px;gap:6px}
-    }
-    @media(min-width:640px){
-      #business{padding-inline:24px}
-      .abb .abb-inner{
-        border:1px solid var(--abb-rule);border-radius:10px;overflow:hidden;
-      }
-      .abb .abb-lead{padding:28px 32px 0}
-      .abb .abb-terms{padding:24px 32px 28px}
-      .abb .abb-benefits{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}
-      .abb .abb-deal{padding:20px 32px}
-    }
-    @media(min-width:1000px){
-      #business{margin-block-start:88px}
-      #business,.abb{scroll-margin-block-start:88px}
-      .abb .abb-inner{
-        grid-template-columns:minmax(0,1fr) minmax(0,2fr) clamp(210px,19vw,248px);
-        grid-template-areas:"lead terms deal";
-      }
-      .abb .abb-lead{padding:32px clamp(24px,3vw,40px) 32px 16px;align-self:center}
-      .abb .abb-title{font-size:clamp(24px,2.2vw,29px)}
-      .abb .abb-terms{padding:30px 12px 30px 28px}
-      .abb .abb-deal{
-        padding:32px 24px;grid-template-columns:1fr;grid-template-areas:"price" "cta";
-        align-content:center;
-      }
-      .abb .abb-price strong{font-size:34px}
-      .abb .abb-cta{margin-top:22px;width:100%;padding:15px 20px}
-    }
-    @media(prefers-reduced-motion:reduce){
-      .abb *,.abb.abb-js .abb-benefits h3{transition:none!important;transform:none!important}
-      .abb.abb-js .abb-benefits h3{text-decoration-color:var(--abb-gold-soft)}
-    }
-
-    #businessTerms{
-      display:grid;gap:8px;color:var(--t2);font-size:14px;line-height:1.7;padding-inline-start:18px;
-    }
-    #businessTerms li::marker{color:var(--gd)}
-    #businessDialog .wl-btn{
-      width:auto;min-height:46px;padding:10px 24px;font:700 15px/1.65 'Cairo',sans-serif;
-      box-shadow:none;transform:none;color:#fff;
-    }
-    .business-fields summary{
-      display:inline-flex;align-items:center;gap:8px;min-height:44px;
-      background:none;border:0;cursor:pointer;color:var(--t2);font:500 14px/1.6 'Tajawal',sans-serif;
-    }
-    .business-fields summary:hover{color:var(--nv)}
-    .business-fields summary::after{
-      content:'';width:6px;height:6px;border:solid currentColor;border-width:0 0 1.5px 1.5px;
-      transform:translateY(-2px) rotate(-45deg);
-    }
-    .business-fields details[open] summary::after{transform:translateY(2px) rotate(135deg)}
-    #businessDialog :is(button,summary):focus-visible{outline:2px solid var(--tl);outline-offset:4px}
-    .business-extras{display:flex;justify-content:space-between;flex-wrap:wrap;column-gap:10px}
-    .business-extras details[open]{flex-basis:100%;min-width:0}
-    /* تُحجب أداة التواصل فقط عند تقاطعها مع نص العرض أو أزراره. */
-    .araf-whatsapp.business-overlap{visibility:hidden;pointer-events:none}
-    .araf-whatsapp.business-near .araf-whatsapp-hint{visibility:hidden;opacity:0;transition:none}
-
-    #businessDialog{
-      position:fixed;inset:auto 0;margin:auto;top:var(--biz-center,50%);transform:translateY(-50%);
-      width:min(448px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 24px);
-      max-height:calc(var(--biz-height,100dvh) - 24px);--gutter:clamp(18px,5.4vw,30px);
-      border:0;border-radius:20px;background:var(--cd);color:var(--nv);overflow:hidden;font-family:inherit;
-    }
-    #businessDialog[open]{display:flex;flex-direction:column}
-    #businessDialog::backdrop{background:rgba(10,30,40,.48)}
-    #businessDialog header{
-      display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;
-      padding:14px var(--gutter) 0;
-    }
-    #businessDialog h2{font:800 19px/1.55 'Cairo',sans-serif}
-    #businessDialog header button{
-      color:var(--t2);background:none;border:0;cursor:pointer;
-      font:400 25px/1 sans-serif;flex:0 0 44px;height:44px;margin-inline-end:-10px;
-    }
-    #businessForm:not([hidden]){display:flex;flex-direction:column;min-height:0}
-    .business-fields,#businessSuccess{overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px;padding-inline:var(--gutter)}
-    #businessCost{font-size:15px;line-height:1.65;margin:4px 0 6px}
-    #businessCost strong{white-space:nowrap}
-    #businessNote{color:var(--t2);font-size:14px;line-height:1.65;text-wrap:pretty}
-    .business-fields .home-order-field{margin-block-start:13px}
-    .business-fields label{font-size:14px;line-height:1.6;margin-bottom:4px}
-    #businessForm :is(input,textarea){display:block;min-width:0;padding:10px 12px;min-height:44px;border-radius:10px}
-    #businessForm input:focus,#businessForm textarea:focus{border-color:var(--tl);box-shadow:none}
-    #businessForm textarea{min-height:80px}
-    .business-fields summary{margin-top:6px;list-style:none}
-    .business-fields summary::-webkit-details-marker{display:none}
-    .business-fields details[open]{padding-bottom:10px}
-    .business-fields summary+.home-order-field{margin-block-start:0}
-    #businessForm footer{padding:10px var(--gutter) max(20px,env(safe-area-inset-bottom))}
-    #businessForm .wl-btn{width:100%}
-    #businessDialog button:disabled{opacity:.7;cursor:wait}
-    #businessError:not(:empty){margin-bottom:8px;color:#991b1b;font-size:14px;line-height:1.45}
-    #businessSuccess{padding-block:8px 24px;outline:none}
-    #businessSuccess p{margin-bottom:20px;color:var(--t2)}
-    body:has(#businessDialog[open]){overflow:hidden}
-    @media(prefers-reduced-motion:no-preference){
-      #businessDialog[open]{animation:businessOpen .18s var(--ease)}
-      @keyframes businessOpen{from{opacity:0;transform:translateY(calc(-50% + 6px))}}
-    }
   </style>
 <script src="service-prices.js"></script>
 <script src="intake-client.js"></script>
 <script>
+  // Keep the first tap if the form is still arriving in the HTML response.
+  let problemRequested = false;
+  let requestProblemOrder = () => { problemRequested = true; };
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (location.hash === '#lawyers') {
     document.documentElement.classList.add('team-parsing');
@@ -2998,13 +2829,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </a>
 
 
-      <a href="#business">
-        <span>أعراف للأعمال</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-          <rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12q10 4 20 0M12 12v4"/>
-        </svg>
-      </a>
-
       <a href="cases.html">
         <span>التوكيل في القضايا</span>
 
@@ -3143,7 +2967,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <span>ابدأ بطلب خدمتك الآن</span>
           </a>
           <a href="#services" class="wl-btn wl-btn-outline-light">استعرض الخدمات</a>
-          <button type="button" id="legalProblemButton" class="wl-btn wl-btn-outline-light" aria-haspopup="dialog" aria-controls="homeOrderModal">لدي مشكلة قانونية</button>
+          <button type="button" id="legalProblemButton" onclick="requestProblemOrder()" class="wl-btn wl-btn-outline-light" aria-haspopup="dialog" aria-controls="homeOrderModal">لدي مشكلة قانونية</button>
         </div>
 
         <div class="wl-hero-trust wl-reveal wl-d4">
@@ -3228,7 +3052,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="wl-team" id="lawyers" aria-labelledby="lawyers-title" hidden>
     <div class="wl-container">
       <div class="wl-section-head">
-        <h2 class="wl-section-title" id="lawyers-title">نخبة من المحامين <em>لخدمتك</em></h2>
+        <h2 class="wl-section-title" id="lawyers-title">نخبة من المحامين والمستشارين <em>في خدمتك</em></h2>
         <p class="wl-section-desc">فريق قانوني متخصص، يعمل على تقديم خدماتك القانونية بعناية واحترافية.</p>
       </div>
       <div class="wl-team-window" id="lawyers-window">
@@ -3347,45 +3171,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
     </div>
   </section>
-
-  <!-- أعراف للأعمال -->
-  <div id="business">
-    <section class="abb" id="araf-business-band" dir="rtl" lang="ar" aria-labelledby="abb-title">
-      <div class="abb-inner">
-        <div class="abb-lead">
-          <p class="abb-brand">أعراف للأعمال<span>اشتراك شهري</span></p>
-          <h2 class="abb-title" id="abb-title">أدر أعمالك، <span>ودع الأمور القانونية لنا.</span></h2>
-          <p class="abb-desc">من مشكلات العملاء والموظفين والعقود، إلى المستحقات المتأخرة والمخالفات الحكومية.</p>
-        </div>
-        <div class="abb-terms">
-          <ul class="abb-benefits">
-            <li>
-              <h3>اتخذ قراراتك بثقة.</h3>
-              <p>ثلاث استشارات قانونية شهريًا، تختص بشؤون منشأتك وتحدياتها القانونية.</p>
-            </li>
-            <li>
-              <h3>وقّع عقودك وأنت مطمئن.</h3>
-              <p>مراجعة عقدين أو وثيقتين قانونيتين شهريًا، لحماية حقوق منشأتك والحد من المخاطر التعاقدية.</p>
-            </li>
-            <li>
-              <h3>لا تدع مستحقاتك تضيع.</h3>
-              <p>التواصل مع عملائك المتعثرين وإعداد المطالبات المالية والخطابات والإنذارات القانونية من خلال المحامي المسؤول عن منشأتك.</p>
-            </li>
-            <li>
-              <h3>دافع عن منشأتك أمام المخالفات الحكومية.</h3>
-              <p>دراسة المخالفات الحكومية الصادرة بحق منشأتك وإعداد الاعتراضات عليها، بحد أقصى اعتراضين شهريًا.</p>
-            </li>
-          </ul>
-          <p class="abb-more">أولوية تنفيذ الطلبات القانونية، وخصم <bdi>15%</bdi> على الخدمات القانونية الإضافية.</p>
-        </div>
-        <div class="abb-deal">
-          <p class="abb-price"><strong>500</strong><span>ريال شهريًا</span></p>
-          <button type="button" class="abb-cta" id="businessStart" data-araf-subscribe data-plan="araf-business-monthly"
-                  aria-haspopup="dialog" aria-controls="businessDialog">اطلب الاشتراك <span aria-hidden="true">←</span></button>
-        </div>
-      </div>
-    </section>
-  </div>
 
   <!-- ================= اختر مسارك ================= -->
   <section class="wl-section" id="paths">
@@ -3823,69 +3608,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 
 </div>
-  <dialog id="businessDialog" aria-labelledby="businessDialogTitle" dir="rtl">
-    <header>
-      <h2 id="businessDialogTitle">الاشتراك في أعراف للأعمال</h2>
-      <button type="button" aria-label="إغلاق طلب الاشتراك">×</button>
-    </header>
-    <form id="businessForm" method="dialog">
-      <div class="business-fields">
-        <p id="businessCost"><strong>500 ريال شهريًا</strong> لمدة ثلاثة أشهر، بإجمالي <strong>1,500 ريال</strong>.</p>
-        <p id="businessNote">إرسال الطلب لا يُبرم عقدًا ولا يُفعّل الاشتراك. سيتواصل معك فريق أعراف لتوضيح شروط الإنهاء قبل التعاقد والدفع.</p>
-        <div class="home-order-field">
-          <label for="businessName">اسم مقدم الطلب</label>
-          <input id="businessName" name="customer_name" autocomplete="name" required maxlength="120" enterkeyhint="next">
-        </div>
-        <div class="home-order-field">
-          <label for="businessOrg">اسم الشركة أو المنشأة أو المتجر</label>
-          <input id="businessOrg" name="organization" autocomplete="organization" required maxlength="160" enterkeyhint="next">
-        </div>
-        <div class="home-order-field">
-          <label for="businessPhone">رقم الجوال</label>
-          <input id="businessPhone" name="customer_phone" type="tel" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX" autocomplete="tel" required maxlength="22" enterkeyhint="done">
-        </div>
-        <div class="business-extras">
-          <details id="businessOptional">
-            <summary>تفاصيل اختيارية</summary>
-            <div class="home-order-field">
-              <label for="businessActivity">نوع النشاط التجاري</label>
-              <input id="businessActivity" name="activity" maxlength="120">
-            </div>
-            <div class="home-order-field">
-              <label for="businessEmail">البريد الإلكتروني</label>
-              <input id="businessEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="email" maxlength="254">
-            </div>
-            <div class="home-order-field">
-              <label for="businessNotes">ملاحظات</label>
-              <textarea id="businessNotes" name="notes" rows="2" maxlength="1500"></textarea>
-            </div>
-          </details>
-          <details id="businessConditions">
-            <summary id="businessTermsToggle">شروط الاشتراك</summary>
-            <ul id="businessTerms">
-              <li>مدة كل استشارة 20 دقيقة كحد أقصى.</li>
-              <li>تشمل المراجعة العقود التي لا تتجاوز خمس صفحات لكل عقد.</li>
-              <li>تقتصر الخدمات على الأعمال القانونية الخاصة بالمنشأة المشتركة.</li>
-              <li>لا تشمل الباقة الترافع أو التمثيل القضائي أو صياغة العقود الكاملة.</li>
-              <li>نوضّح لك الحدّ الشهري للمطالبات المالية والتواصل مع العملاء المتعثرين بعد اعتماده وقبل التعاقد.</li>
-              <li>لا تُرحّل الخدمات غير المستخدمة إلى الشهر التالي.</li>
-              <li>تُسدّد قيمة الاشتراك مقدمًا عن كل شهر.</li>
-            </ul>
-          </details>
-        </div>
-      </div>
-      <footer>
-        <p role="alert" id="businessError"></p>
-        <button type="submit" class="wl-btn wl-btn-navy">إرسال طلب الاشتراك</button>
-      </footer>
-    </form>
-    <div id="businessSuccess" hidden role="status" tabindex="-1">
-      <p>استلمنا طلبك بنجاح. سيتواصل معك فريق أعراف لتوضيح التفاصيل واستكمال التعاقد قبل تفعيل الاشتراك.</p>
-      <button type="button" class="wl-btn wl-btn-navy">إغلاق</button>
-    </div>
-  </dialog>
-  <script defer src="business.js"></script>
-
   <!-- ================= الفوتر ================= -->
   <footer class="wl-footer">
     <div class="wl-container">
@@ -4101,8 +3823,6 @@ function pushHomeTrackingEvent(eventName, serviceName, receipt){
     return;
   }
 
-  window.dataLayer = window.dataLayer || [];
-
   const event = {
     event: eventName,
     service_id: service.id,
@@ -4110,8 +3830,12 @@ function pushHomeTrackingEvent(eventName, serviceName, receipt){
     service_value: service.value ?? null,
     currency: service.value == null ? null : 'SAR'
   };
-  if (receipt) AarafIntake.track(receipt,event);
-  else window.dataLayer.push(event);
+  try {
+    if (receipt) AarafIntake.track(receipt,event);
+    else (window.dataLayer ||= []).push(event);
+  } catch {
+    // Analytics must never block opening or completing an order.
+  }
 }
 
 
@@ -4125,10 +3849,11 @@ if ('IntersectionObserver' in window) {
   }, {threshold: 0.5});
   observer.observe(problemButton);
 }
-problemButton.addEventListener('click', () => {
-  pushHomeTrackingEvent('legal_problem_start', problemService);
+requestProblemOrder = () => {
+  if (document.getElementById('homeOrderModal').classList.contains('show')) return;
   openHomeOrder(problemService, null);
-});
+};
+if (problemRequested) requestProblemOrder();
 homeDetails.addEventListener('input', () => {
   if (homeSelectedServiceName === problemService && !problemInteractionTracked) {
     problemInteractionTracked = true;
@@ -4195,14 +3920,16 @@ function openHomeOrder(serviceName, price){
   }
   document.getElementById('homeOrderModal').classList.add('show');
   document.querySelector('.home-order-card').scrollTop = 0;
-  if (isProblem) homeDetails.focus({preventScroll:true});
+  document.body.style.overflow = 'hidden';
+  if (isProblem) {
+    homeDetails.focus({preventScroll:true});
+    pushHomeTrackingEvent('legal_problem_start', problemService);
+  }
 
   pushHomeTrackingEvent(
     'service_form_open',
     homeSelectedServiceName
   );
-
-  document.body.style.overflow = 'hidden';
 }
 
 

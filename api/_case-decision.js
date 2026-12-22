@@ -79,9 +79,22 @@ function decideCase(plan, item, {historyLimit=36}={}) {
   const pending=facts.filter(f=>OPEN.has(f.state)).sort((a,b)=>IMPACT[b.impact]-IMPACT[a.impact]);
   // Only explicit user preference, as classified by planner, permits early finish.
   if (mayAsk && !plan.user_requests_finish) {
+    // Keep deferred issues across turns. A newly supplied document or a change
+    // in the client's goal may settle several of them without another question.
+    const retired = plan.irrelevant_keys ?? [];
+    if (!Array.isArray(retired)) return {route:'repair_plan'};
+    const accounted = new Set([...known, ...keys, ...retired.map(normalize)]);
+    const unaccounted = (item.pendingTopics || []).filter(key=>!accounted.has(normalize(key)));
     for (const fact of pending) {
       const clarification=questionFor(fact,history);
-      if (clarification) return {route:'ask',clarification};
+      if (!clarification) continue;
+      const deferred = pending.filter(other=>other!==fact).map(other=>clean(other.key,120));
+      clarification.pendingTopics = [...new Set([...deferred,...unaccounted])].slice(0,24);
+      return {route:'ask',clarification};
+    }
+    if (unaccounted.length) return {route:'repair_plan',unaccounted};
+    if (plan.factual_basis==='described' && !known.size && !facts.length && !plan.open_facts.length) {
+      return {route:'repair_plan'};
     }
     if (plan.action==='ask' && !plan.open_facts.length) return {route:'repair_plan'};
     if (plan.factual_basis==='label_only' && !facts.length) return {route:'repair_plan'};

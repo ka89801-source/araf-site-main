@@ -15,7 +15,7 @@ async function openBrowser(t) {
 }
 
 async function fixture(browser, width, reducedMotion = 'no-preference') {
-  const page = await browser.newPage({viewport:{width,height:844},isMobile:width < 600,reducedMotion});
+  const page = await browser.newPage({viewport:{width,height:844},hasTouch:width < 600,isMobile:width < 600,reducedMotion});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(7000);
@@ -104,4 +104,34 @@ test('both welcome lines are readable in sequence and the home title appears bef
     assert.ok(await page.evaluate(() => window.commentsReady));
     assert.deepEqual(errors, []);
   }));
+});
+
+test('one touch opens the legal problem form even before parsing finishes or when analytics fails', options, async t => {
+  const browser = await openBrowser(t);
+  for (const mode of ['normal','loading','analytics']) {
+    await t.test(mode,async () => {
+      const {page,errors} = await fixture(browser,390,mode==='loading'?'reduce':'no-preference');
+      const hold = Promise.withResolvers();
+      try {
+        if(mode==='loading'){
+          const html = require('node:fs').readFileSync(path.join(root,'home.html'),'utf8');
+          await page.route('**/home.html', route => route.fulfill({contentType:'text/html',
+            body:html.replace('<section class="wl-team"', '<script src="/delay.js"></script><section class="wl-team"')}));
+          await page.route('**/delay.js',async route => {await hold.promise;await route.fulfill({body:''});});
+        }
+        await page.goto('https://'+host+'/home.html',{waitUntil:mode==='loading'?'commit':'load'});
+        if(mode==='analytics') await page.evaluate(()=>{
+          const push = dataLayer.push.bind(dataLayer);
+          dataLayer.push = e => {if(e.event==='legal_problem_start')throw Error('analytics unavailable');return push(e)};
+        });
+        await page.locator('#legalProblemButton').tap();
+        hold.resolve();
+        await page.waitForLoadState();
+        assert.ok(await page.locator('#homeOrderModal').isVisible());
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'homeDetails');
+        assert.equal(await page.evaluate(()=>dataLayer.filter(e=>e.event==='service_form_open').length),1);
+        assert.deepEqual(errors,[]);
+      } finally {hold.resolve();await page.close();}
+    });
+  }
 });
