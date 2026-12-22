@@ -12,11 +12,11 @@
     "pdf-parse": "^1.1.1",
     "saxes": "6.0.0",
     "sharp": "0.35.6",
-    "yauzl": "3.4.0"
+    "yauzl": "3.4.0",
+    "fflate": "0.8.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
-    "fflate": "0.8.3",
     "playwright-core": "1.65.1"
   },
   "scripts": {
