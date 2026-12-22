@@ -193,3 +193,24 @@ test('mobile chat carries deferred topics through a social aside, then clears th
   assert.equal(await page.locator('.handoff a').getAttribute('href'),'cases.html');
   assert.deepEqual(errors,[]);
 });
+
+test('short intake keeps each distinct deferred topic even with a compact planner response',async t=>{
+  const {calls,result}=await run(t,{query:'انتهت خدمتي',interactive:true,
+    pendingTopics:['نوع العقد','الأجر','تاريخ الإنهاء']},
+    [{decision:{action:'ask',next:termFact,closed:['الأجر'],deferred:['الأجر','نوع العقد','المدة','المدة']}}]);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].tools,undefined);
+  assert.equal(result.question,termFact.question);
+  assert.deepEqual(result.pendingTopics,['المدة','تاريخ الإنهاء']);
+  const ask=calls[0].text.format.schema.properties.decision.anyOf[1];
+  assert.ok(ask.required.includes('next'));
+  assert.ok(!ask.required.includes('known_facts'));
+});
+
+test('a repeated compact question about an unknown fact is reconsidered before analysis',async t=>{
+  const {result,calls}=await run(t,{interactive:true,query:'أريد حساب مستحقاتي',
+    turns:[{kind:'clarification',topic:termFact.key,question:termFact.question,answer:'لا أعرف'}]},
+    [termFact,payFact].map(next=>({decision:{action:'ask',next,deferred:[],closed:[]}})));
+  assert.equal(result.question,payFact.question);
+  assert.ok(calls.every(c=>!c.tools));
+});

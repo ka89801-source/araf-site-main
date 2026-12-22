@@ -85,13 +85,20 @@ function decideCase(plan, item, {historyLimit=36}={}) {
     if (!Array.isArray(retired)) return {route:'repair_plan'};
     const accounted = new Set([...known, ...keys, ...retired.map(normalize)]);
     const unaccounted = (item.pendingTopics || []).filter(key=>!accounted.has(normalize(key)));
+    const deferredKeys = Array.isArray(plan.deferred) ? plan.deferred.map(k=>clean(k,120)).filter(Boolean) : [];
     for (const fact of pending) {
       const clarification=questionFor(fact,history);
       if (!clarification) continue;
       const deferred = pending.filter(other=>other!==fact).map(other=>clean(other.key,120));
-      clarification.pendingTopics = [...new Set([...deferred,...unaccounted])].slice(0,24);
+      const remaining = new Map();
+      for (const key of [...deferred,...deferredKeys,...unaccounted]) {
+        const id = normalize(key);
+        if (id && id!==normalize(fact.key) && !known.has(id) && !retired.some(k=>normalize(k)===id)) remaining.set(id,key);
+      }
+      clarification.pendingTopics = [...remaining.values()].slice(0,24);
       return {route:'ask',clarification};
     }
+    if (plan.next && plan.action==='ask') return {route:'repair_plan'};
     if (unaccounted.length) return {route:'repair_plan',unaccounted};
     if (plan.factual_basis==='described' && !known.size && !facts.length && !plan.open_facts.length) {
       return {route:'repair_plan'};

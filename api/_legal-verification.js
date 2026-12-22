@@ -396,7 +396,7 @@ function articleOpening(body) {
   if (!opening || opening.length<40 || unsafeExcerpt.test(opening) || invalidRecord.test(opening)) return '';
   return opening;
 }
-function readMantuqEvidence(calls,excerpts,domains,{requestedArticle}={}) {
+function readMantuqEvidence(calls,excerpts,domains,{requestedArticle,includeStatuteText=false}={}) {
   const records = [];
   const quotes = (Array.isArray(excerpts)?excerpts:[]).slice(0,8)
     .filter(q=>typeof q==='string' && q.length<=400 && !unsafeExcerpt.test(q) && !invalidRecord.test(q))
@@ -423,7 +423,26 @@ function readMantuqEvidence(calls,excerpts,domains,{requestedArticle}={}) {
       const article=numberOf(get('article_number','articleNumber','article_no','number','رقم المادة','المادة','article','article_num').replace(/^الماد[ةه]\s*/u,''));
       if (!article || article==='0' || !law || law.length>150 || unsafeExcerpt.test(law) || invalidRecord.test(law)) continue;
       if (records.some(r=>r.law===law && r.article===article)) continue;
-      if (!exact && article===requestedArticle && bodies.length===1) record.quote=articleOpening(content);
+      // Preserve separate paragraphs (including exceptions) from the fetched
+      // article only. A search hit or model-generated excerpt cannot supply them.
+      if (includeStatuteText) {
+        if (bodies.some(text=>unsafeExcerpt.test(text) || invalidRecord.test(text))) continue;
+        const paragraphs = [...new Set(bodies)].slice(0,16);
+        let remaining=4200;
+        const parts=[];
+        for (const text of paragraphs) {
+          if (remaining<40) break;
+          const part=text.slice(0,remaining);
+          parts.push(part);
+          remaining-=part.length;
+        }
+        if (parts.length) {
+          record.quote=parts[0];
+          if (parts.length>1) record.paragraphs=parts.slice(1);
+          record.truncated=remaining===0 || parts.length<bodies.length;
+        }
+      }
+      if (!exact && !record.quote && article===requestedArticle && bodies.length===1) record.quote=articleOpening(content);
       if (record.quote) records.push({...record,kind:'statute',law,article});
     } else if (exact) {
       const quote=exact;
@@ -503,7 +522,8 @@ async function verifyLegalReferences({answer, references, sources, domains, rese
     const number = numberOf(article.replace(/^الماد[ةه]\s*/u,''));
     const excerpt = quote.trim().replace(/\s+/gu,' ');
     const record = evidence.find(r=>r.kind==='statute' && r.article===number &&
-      normalize(r.law)===normalize(law) && excerpt.length>=30 && r.quote.includes(excerpt));
+      normalize(r.law)===normalize(law) && excerpt.length>=30 &&
+      [r.quote,...(r.paragraphs || [])].some(part=>part.includes(excerpt)));
     if (number && (status==='matched' || record) && !citations.some(c=>c.title===law+'، المادة '+number)) {
       citations.push({kind:'statute',title:law+'، المادة '+number,quote:quote.trim(),
         url:status==='matched' ? approvedUrl : record.url,
