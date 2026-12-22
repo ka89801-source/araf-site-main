@@ -507,3 +507,37 @@ test('regulatory links can fill a search gap but never create citations',async t
   assert.equal(value.citations.length,0);
   assert.ok(value.verification.needsReview);
 });
+
+test('different search phrasings do not trigger another search when all requested articles were retrieved',async t=>{
+  const config={plan:{...plan,statute_targets:[{law:'نظام العمل',article:'81'},{law:'نظام العمل',article:'80'}],
+    additional_lookup:false,research_topics:['نظام العمل','انتهاء العقد','حقوق العامل']},
+    output:[statute,call('get_article',{...article,article_number:80})]};
+  const {run,calls}=setup(t,config);
+  await run();
+  assert.equal(calls[2].tools,undefined);
+  config.plan.additional_lookup=true;
+  await run();
+  assert.equal(calls[5].tools[0].type,'web_search');
+  assert.equal(calls[5].tool_choice,'required');
+});
+
+test('gazette links lose only trailing formatting on numeric ids and require exact article match',async()=>{
+  const {createSourceReader}=require('../api/_legal-verification');
+  const url='https://www.uqn.gov.sa/details?p=27013';
+  const sources=[{url:url+'%E2%81%A0'}];
+  const research={records:readMantuqEvidence([statute],[quote],domains)};
+  const official=['uqn.gov.sa'];
+  for (const number of [81,80]) {
+    let calls=0;
+    const reader=createSourceReader(official,async target=>{
+      assert.equal(target,url);
+      calls++;
+      return new Response('نظام العمل\nالمادة '+number+':\n'+quote,{headers:{'content-type':'text/plain'}});
+    });
+    await reader.read(sources[0].url);
+    const checked=await verifyLegalReferences({references:[reference],sources,research,answer:'تحليل',domains:official,reader});
+    assert.equal(checked.matched,number===81?1:0);
+    assert.equal(checked.citations[0].url,number===81?url:null);
+    assert.equal(calls,1);
+  }
+});

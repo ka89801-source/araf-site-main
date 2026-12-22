@@ -29,6 +29,13 @@ function sourceURL(value, domains, preserveSlash = false) {
     if (url.protocol !== 'https:' || url.username || url.password || url.port ||
         !domains.some(d => url.hostname === d || url.hostname.endsWith('.' + d))) return null;
     url.hash = '';
+    // Some Arabic citations include an encoded trailing word joiner. Strip
+    // only formatting suffixes from numeric Gazette identifiers.
+    if (url.hostname.endsWith('.uqn.gov.sa') || url.hostname==='uqn.gov.sa') {
+      const ids=url.searchParams.getAll('p');
+      const id=ids.length===1 && /^(\d{1,12})[\u200b-\u200f\u2060\ufeff]+$/u.exec(ids[0]);
+      if (id) url.searchParams.set('p',id[1]);
+    }
     for (const key of [...url.searchParams.keys()]) {
       if (/^(?:utm_|fbclid$|gclid$|trk$)/i.test(key)) url.searchParams.delete(key);
     }
@@ -262,16 +269,20 @@ function checkQuote(text, ref) {
 function createSourceReader(domains, fetchImpl = officialGet, parent) {
   const controller = new AbortController();
   const lifetime = parent ? AbortSignal.any([controller.signal, parent]) : controller.signal;
-  const reads = new Map();
+  const reads = new Map(), completed = new Map();
   function read(rawUrl) {
     const url = sourceURL(rawUrl, domains);
     if (!url || !publicDocument(url) || lifetime.aborted) return null;
     if (reads.has(url)) return reads.get(url);
     const cached = fetchImpl === officialGet && cache.get(url);
-    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.text);
+    if (cached && cached.expires > Date.now()) {
+      completed.set(url,cached.text);
+      return Promise.resolve(cached.text);
+    }
     if (reads.size >= MAX_SOURCES) return null;
     const signal = AbortSignal.any([lifetime, AbortSignal.timeout(15000)]);
     const task = fetchOfficialText(url, domains, fetchImpl, signal).catch(() => null);
+    task.then(text=>{if (text) completed.set(url,text);});
     reads.set(url, task);
     return task;
   }
@@ -282,7 +293,7 @@ function createSourceReader(domains, fetchImpl = officialGet, parent) {
       publicDocument(u) && (explicitlyOpened || /\/LawDetails\/|\/details\?|\/decisions-and-regulations\/|\.pdf(?:$|\?)/i.test(u)));
     if (candidate) read(candidate);
   }
-  return {read, prefetch, stop:() => controller.abort()};
+  return {read, prefetch, ready:url=>completed.get(url), stop:() => controller.abort()};
 }
 
 // Preserve each local citation context when different statutes use the same number.
@@ -516,14 +527,26 @@ async function verifyLegalReferences({answer, references, sources, domains, rese
   const judicial = judicialSupport(judgments,evidence);
   const citations = [];
   const findings = refs.map(({law, article, quote, url, version}) => {
-    const approvedUrl = approved.has(url) ? url : null;
+    let approvedUrl = approved.has(url) ? url : null;
     const text = texts.get(approvedUrl);
-    const status = !approvedUrl ? 'missing_source' : text ? checkQuote(text,{law,article,quote}) : 'unavailable';
+    let status = !approvedUrl ? 'missing_source' : text ? checkQuote(text,{law,article,quote}) : 'unavailable';
     const number = numberOf(article.replace(/^الماد[ةه]\s*/u,''));
     const excerpt = quote.trim().replace(/\s+/gu,' ');
     const record = evidence.find(r=>r.kind==='statute' && r.article===number &&
       normalize(r.law)===normalize(law) && excerpt.length>=30 &&
       [r.quote,...(r.paragraphs || [])].some(part=>part.includes(excerpt)));
+    // A provider excerpt without a link may also be present in an already
+    // prefetched official result. Never start another fetch or guess a URL.
+    if (record && !url && docs.ready) {
+      for (const candidate of [...approved.keys()].slice(0,MAX_SOURCES)) {
+        const body=docs.ready(candidate);
+        if (body && checkQuote(body,{law,article,quote})==='matched') {
+          approvedUrl=candidate;
+          status='matched';
+          break;
+        }
+      }
+    }
     if (number && (status==='matched' || record) && !citations.some(c=>c.title===law+'، المادة '+number)) {
       citations.push({kind:'statute',title:law+'، المادة '+number,quote:quote.trim(),
         url:status==='matched' ? approvedUrl : record.url,
