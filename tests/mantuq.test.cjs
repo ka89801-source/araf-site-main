@@ -43,7 +43,7 @@ function setup(t,config={}) {
     }
   });
   async function run(query='إنهاء عقد العمل وفق المادة ٨١ للعميل السري',sessionId=randomUUID()) {
-    const req={method:'POST',headers:{'x-forwarded-for':randomUUID(),...config.headers},body:{interactive:true,query,sessionId,document:config.document ?? 'مستند خاص رقم 12345'}};
+    const req={method:'POST',headers:{'x-forwarded-for':randomUUID(),...config.headers},body:{interactive:true,service:config.service,query,sessionId,document:config.document ?? 'مستند خاص رقم 12345'}};
     const res={headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(value){this.value=value;}};
     await handler(req,res);
     assert.doesNotMatch(JSON.stringify([res.value,res.headers,logs]),new RegExp(token));
@@ -430,4 +430,19 @@ test('article metadata can be separate from the text, but never mix amendments o
   assert.deepEqual(read({article_number:80,text:quote}),[]);
   assert.deepEqual(read({versions:[{is_current:false,text:quote}]}),[]);
   assert.deepEqual(read({versions:[{is_current:true,text:quote},{is_current:true,text:quote}]}),[]);
+});
+
+test('V2 legal research joins a statutory excerpt to a distinct judgment only at synthesis',async t=>{
+  const config={service:'research',plan:{...plan,mantuq_scope:'both'},output:[statute,precedent],
+    answer:{...answer,statutes:'النص المسترجع',cases:'المستند القضائي',limits:'حدود المقارنة',
+      judicial_references:[{evidence_id:'M2',relevance}]}};
+  const {run,calls}=setup(t,config);
+  const {code,value}=await run('ما مضمون المادة 81 من نظام العمل؟ ابحث عن حكم ذي صلة.');
+  assert.equal(code,200);
+  assert.equal(calls[0].tools,undefined);
+  assert.equal(calls[1].tools[0].type,'mcp');
+  assert.doesNotMatch(calls[1].input,/12345|مستند خاص/);
+  assert.ok(calls[2].text.format.schema.required.includes('limits'));
+  assert.deepEqual(value.citations.map(c=>c.kind),['statute','judgment']);
+  assert.match(value.content,/النص المسترجع/);
 });
