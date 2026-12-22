@@ -68,7 +68,7 @@ test('labor: isolated Responses research uses the answer model and never sends t
   assert.deepEqual(JSON.parse(research.input),{scope:'statutes',topics:['نظام العمل'],article:'81'});
   assert.doesNotMatch(JSON.stringify([research.input,logs]),/12345|سري|مستند خاص/);
   assert.ok(!JSON.stringify([intake,synthesis]).includes(secret));
-  assert.equal(JSON.parse(synthesis.input).mantuq_evidence[0].quote,quote);
+  assert.equal(JSON.parse(synthesis.input).mantuq_evidence[0].passages[0].text,quote);
   assert.equal(value.citations[0].quote,quote);
   assert.equal(value.verification.matched,0);
   assert.equal(value.citations[0].source,'منطوق');
@@ -443,7 +443,7 @@ test('multi-issue research bounds calls, deduplicates hints and never uses them 
     answer:{...answer,legal_references:[{...reference,law,article:'133'}]}});
   const {value}=await run('هل لي الحضانة؟');
   const input=JSON.parse(calls[1].input);
-  assert.deepEqual(input.targets,[targets[1],targets[2],targets[3]]);
+  assert.deepEqual(input.targets,[targets[3],targets[2],targets[1]]);
   assert.deepEqual(input.topics,['ترك بيت الزوجية','طلب الحضانة قبل الفرقة']);
   assert.doesNotMatch(calls[1].input,/سري|0500000000|12345/);
   assert.equal(calls[1].parallel_tool_calls,true);
@@ -480,4 +480,30 @@ test('full coverage avoids redundant web research and a single-issue case keeps 
   assert.equal(calls[1].max_tool_calls,2);
   assert.equal(calls[2].tools,undefined);
   assert.equal(value.citations[0].quote,quote);
+});
+
+test('passage ids resolve only to complete text of this request and cannot manufacture an authority',async t=>{
+  const extra='نص افتراضي مستقل يتضمن استثناءً خاصاً لاختبار صحة اختيار الفقرة الثانية.';
+  const rows=[call('get_article',{...article,article_text:quote+' '+extra})];
+  const config={output:rows,answer:{...answer,legal_references:[],excerpt_ids:['M1.2','M1.2','M8.1']}};
+  const {run,calls}=setup(t,config);
+  const {value}=await run();
+  const passages=JSON.parse(calls[2].input).mantuq_evidence[0].passages;
+  assert.equal(passages[1].text,extra);
+  assert.equal(value.citations.length,1);
+  assert.equal(value.citations[0].quote,extra);
+  assert.equal(value.verification.matched,0);
+  assert.equal(value.verification.supported,1);
+  config.answer.excerpt_ids=['M8.1'];
+  assert.equal((await run()).value.citations.length,0);
+});
+
+test('regulatory links can fill a search gap but never create citations',async t=>{
+  const {run,calls}=setup(t,{plan:{...plan,article_hint:'',research_topics:['الحضانة استمرار الزوجية','ترك بيت الزوجية']},
+    output:[],answer:{...answer,legal_references:[],excerpt_ids:['M1.1']}});
+  const {value}=await run('سؤال في الأحوال الشخصية');
+  assert.deepEqual(JSON.parse(calls[1].input).targets,[
+    {law:'لائحة نظام الأحوال الشخصية',article:'38'},{law:'نظام الأحوال الشخصية',article:'133'}]);
+  assert.equal(value.citations.length,0);
+  assert.ok(value.verification.needsReview);
 });
