@@ -103,3 +103,37 @@ test('shared quota reserves across workers, releases unused capacity and expires
     assert.equal((await reserve(4,4)).full,4);
   }finally{await db.close();}
 });
+
+test('missing judgment cannot go to analysis or tools',async t=>{
+  const {calls,data}=await invoke(t,{query:'حلل الحكم',service:'judgment',interactive:true},
+    [{action:'answer',has_source:false,open_facts:[],mantuq_scope:'both'}]);
+  assert.equal(data.kind,'clarification');
+  assert.equal(calls.length,1);
+  assert.ok(!calls[0].tools);
+});
+test('draft source tokens, hyperlinks and numbering survive transport',async t=>{
+  const draft='8. Page <1> https://example.com/a\n9. Term';
+  const {data}=await invoke(t,{service:'translate',query:'حرر النص '+draft},
+    [{action:'answer',has_source:true,open_facts:[],mantuq_scope:'none'},{answer:'',draft}]);
+  assert.equal(data.draftText,draft);
+});
+test('cost uses only approved rates with complete usage data',()=>{
+  const phase={calls:1,metered:1,input:100,cached:50,output:25};
+  const metrics={plan:phase,research:phase};
+  const rates={input:4,cached:1,output:10};
+  const models=[process.env.AARAF_AI_PLAN_MODEL||'gpt-6.1-terra',process.env.AARAF_AI_MODEL||'gpt-6.2-sol'];
+  const card=JSON.stringify(Object.fromEntries(models.map(m=>[m,rates])));
+  assert.equal(handler._test.tokenCost(metrics,card),0.001);
+  assert.equal(handler._test.tokenCost(metrics,'{}'),null);
+  assert.equal(handler._test.tokenCost(metrics,'bad'),null);
+  assert.equal(handler._test.tokenCost({...metrics,plan:{...phase,metered:0}},card),null);
+});
+test('internal agreement headings survive statutory citation checks',async t=>{
+  const {data}=await invoke(t,{service:'contract',query:'أعد عقد توريد'},
+    [{action:'answer',open_facts:[],mantuq_scope:'none'},
+      {answer:'',draft:'المادة (١): التسليم خلال شهر.\nالمادة 2: السداد عند الاستلام.\nوفق المادة 117 من نظام العمل.'}]);
+  assert.match(data.draftText,/البند \(١\): التسليم/);
+  assert.match(data.draftText,/السداد/);
+  assert.doesNotMatch(data.draftText,/117/);
+  assert.match(data.referenceNote,/حُذفت/);
+});

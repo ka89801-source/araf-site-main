@@ -11,8 +11,8 @@ const activities = {
 };
 let narrative = '', turns = [], pending = null, previousAnswer = '';
 const sessionId = globalThis.crypto?.randomUUID?.();
-let activeRequest = null, follow = true, draft = null, documentText = '', reading = 0;
-let fileVersion = 0, returnFocus = false, editing = null;
+let activeRequest = null, follow = true, draft = null, currentService = 'consult', reading = 0;
+let returnFocus = false, editing = null;
 const recentChat = [];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 function safeUrl(value) {
@@ -137,9 +137,10 @@ function button(text, action) {
 
 function setComposer(visible) {
   byId('composer').hidden = !visible;
+  byId('taskMenu').disabled = !visible;
   byId('actions').hidden = !visible || !pending?.choices?.length || !!editing;
   byId('send').disabled = !entry.value.trim();
-  byId('attach').hidden = !narrative;
+  byId('attach').hidden = false;
   entry.maxLength = !narrative ? 8000 : 6000;
   entry.placeholder = pending ? 'أجب بما تعرفه، أو اكتب «لا أعرف»…' :
     narrative ? 'تابع بسؤال أو أضف توضيحًا…' : 'اكتب سؤالك';
@@ -235,7 +236,10 @@ function enterChat() {
   const start = byId('gMark').getBoundingClientRect();
   const end = headerMark.getBoundingClientRect();
 
-  openConversation();
+  if (typeof currentService !== 'undefined' && currentService !== 'consult') {
+    message(aarafServices[currentService][1]);
+    setComposer(true);
+  } else openConversation();
   byId('chat-title').focus({preventScroll:true});
 
   if (reduced.matches || !gate.animate || !end.width) {
@@ -302,14 +306,17 @@ function reportText(content) {
 function report(data) {
   if (!data.content?.trim()) throw new Error('لم تصل إجابة قابلة للعرض. أعد المحاولة.');
   const template = document.createElement('template');
-  template.innerHTML = reportText(data.content);
+  const raw = data.editable && typeof data.draftText==='string' && data.draftText;
+  if (raw) {
+    for (const line of raw.split('\n')) template.content.append(element('p',line));
+  } else template.innerHTML = reportText(data.content);
   const root = template.content.querySelector('.legal-answer') || template.content;
   const blocks = [...root.childNodes].filter(n => n.textContent.trim());
   if (!blocks.length) throw new Error('لم تصل إجابة قابلة للعرض.');
   const row = element('article','','report answer');
   row.setAttribute('aria-label','تقرير الاستشارة القانونية');
   const summary = element('header','','ans-sum');
-  summary.append(element('div','الخلاصة القانونية','ans-k'),element('h2',data.type || 'الاستشارة القانونية'));
+  summary.append(element('div',data.editable?'مسودة قابلة للتحرير':currentService==='consult'?'الخلاصة القانونية':aarafServices[currentService][0],'ans-k'),element('h2',data.type || 'الاستشارة القانونية'));
   const body = element('div','','report-body');
   row.append(summary,body);
   // Unwrap the server's section containers while preserving paragraph and list boundaries.
@@ -321,7 +328,8 @@ function report(data) {
       if (!child.textContent.trim()) continue;
       const heading = child.matches?.('h2,h3');
       const node = heading ? element('h3',child.textContent) : formatNode(child);
-      const target = hasLead ? body : summary;
+      const target = hasLead || data.editable ? body : summary;
+      if (node.nodeType===1) node.dir='auto';
       target.append(node);
       for (const br of child.querySelectorAll?.('br') || []) br.replaceWith('\n');
       paragraphs.push(child.matches?.('ol,ul') ? [...child.children].map((li,i) =>
@@ -329,13 +337,17 @@ function report(data) {
       if (!heading) hasLead = true;
     }
   }
-  previousAnswer = paragraphs.join('\n\n');
+  previousAnswer = raw || paragraphs.join('\n\n');
   const sources = (data.sources || []).filter(source => source && safeUrl(source.url));
   const citations = Array.isArray(data.citations) ? data.citations : [];
   const referenceText = [];
-  if (citations.length || sources.length) {
+  if (citations.length || sources.length || data.referenceNote) {
     const list = element('section','','sources');
     body.append(list);
+    if(data.referenceNote){
+      list.append(element('p',data.referenceNote));
+      referenceText.push(data.referenceNote);
+    }
     const linked = new Set();
     for (const [kind,title] of [['statute','المراجع النظامية'],['judgment','المراجع القضائية']]) {
       const group = citations.filter(c=>c.kind===kind);
@@ -375,11 +387,7 @@ function report(data) {
   }
   const tools = element('div','','ans-foot');
   tools.append(element('small','إجابة آلية لم يراجعها محامٍ'));
-  const copyText = [data.type || 'الاستشارة القانونية',previousAnswer,...referenceText,...sources.map(s=>[s.title,s.sourceType,s.url].filter(Boolean).join(' '))].join('\n');
-  tools.append(button('نسخ الإجابة',async () => {
-    try { await navigator.clipboard.writeText(copyText); notice('تم نسخ الإجابة.'); }
-    catch { notice('تعذّر النسخ. يمكنك تحديد نص الإجابة ونسخه.'); }
-  }),button('طباعة',()=>{ row.classList.add('printing'); window.print(); }));
+  workspaceOutput({data,row,tools,body,summary,referenceText,sources,text:previousAnswer});
   row.append(tools);
   const handoff = element('aside','','handoff lawyer');
   const invitation = element('div');
@@ -400,7 +408,8 @@ function showActivity(stage) {
   const status = byId('activity');
   status.classList.toggle('sr',!analyzing);
   (analyzing ? byId('work-card') : byId('working')).append(status);
-  status.textContent = activities[stage] || 'جارٍ إرسال رسالتك…';
+  const composing = stage==='analyze' && ['translate','letter','pleading','contract'].includes(currentService);
+  status.textContent = composing ? 'أُعدّ النص المطلوب…' : activities[stage] || 'جارٍ إرسال رسالتك…';
 }
 
 async function analyze() {
@@ -471,7 +480,8 @@ function makeEditable(row,text,index) {
 
 function send(origin) {
   if (activeRequest || draft || byId('composer').hidden) return;
-  if (reading) return notice('يجري فتح الملف النصي. انتظر اكتمال قراءته.');
+  if (reading) return notice('انتظر اكتمال قراءة الملفات.');
+  if (currentService==='compare' && attachments.length<2) return notice('أرفق النسخة الأصلية ثم النسخة المعدّلة.');
   const text = entry.value.trim();
   if (!text) { entry.focus({preventScroll:true}); return; }
   if (editing?.text === text) { closeEdit(); return; }
@@ -487,7 +497,7 @@ function send(origin) {
     next.push(pending ? {kind:'clarification',question:pending.question,topic:pending.topic,answer:text} :
       {kind:'followup',question:text,answer:previousAnswer});
   }
-  if (next.some(t=>t.answer.length>18000) || JSON.stringify(next).length > 90000)
+  if (next.some(t=>t.answer.length>60000) || JSON.stringify(next).length > 90000)
     return notice('بلغت المحادثة حدّ طول السياق. يمكنك نسخ التحليل وبدء محادثة جديدة.');
   const row = record ? record.row : message(text,'user');
   if (!record && origin && !reduced.matches && row.animate) {
@@ -498,11 +508,11 @@ function send(origin) {
       {transform:'none'}
     ], {duration:210,easing:'cubic-bezier(.2,.8,.25,1)'});
   }
-  draft = {row,text,index,record,payload:{sessionId,query,turns:next,document:documentText,interactive:true,
+  draft = {row,text,index,record,payload:{sessionId,query,turns:next,service:currentService,documents:attachments.map(f=>f.text),interactive:true,
     recentChat:recentChat.slice(),revision:record ? text : '',revisionIndex:record ? index : null}};
   if (record) closeEdit();
-  if (documentText && fileChanged && !record) {
-    row.querySelector('.bubble').append(element('small','مرفق نصي · '+byId('filename').textContent,'file-caption'));
+  if (attachments.length && fileChanged && !record) {
+    row.querySelector('.bubble').append(element('small',attachments.map(f=>f.name).join(' · '),'file-caption'));
     fileChanged = false;
   }
   entry.value = '';
@@ -549,7 +559,7 @@ byId('revise').onclick = () => {
 };
 byId('restart').onclick = ()=>byId('reset-dialog').showModal();
 byId('reset-dialog').onclose = () => {
-  if (byId('reset-dialog').returnValue === 'reset') { activeRequest?.abort(); history.replaceState(null,'','#chat'); location.reload(); }
+  if (byId('reset-dialog').returnValue === 'reset') { activeRequest?.abort(); history.replaceState(null,'',location.pathname); location.reload(); }
 };
 function resizeEntry() {
   byId('send').disabled = !entry.value.trim();
@@ -572,32 +582,12 @@ function notice(value) {
   if (value) toastTimer = setTimeout(()=>toast.classList.remove('show'),4000);
 }
 let fileChanged = false;
-byId('attach').onclick = () => byId('attachment').click();
-byId('remove').onclick = () => {
-  fileVersion++; reading = 0; documentText = ''; fileChanged = false;
-  byId('attachment').value = ''; byId('file-info').hidden = true; notice('');
+const attachments=[];
+byId('attach').onclick = () => byId('uploadHelp').showModal();
+byId('chooseFiles').onclick = () => {
+  byId('uploadHelp').close();
+  byId('attachment').click();
 };
-byId('attachment').onchange = async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const version = ++fileVersion;
-  reading = version;
-  try {
-    if (!/\.txt$/i.test(file.name) || file.size > 80000) throw new Error();
-    const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).trim();
-    if (fileVersion !== version) return;
-    if (!text || text.length > 20000 || text.includes('\0')) throw new Error();
-    documentText = text; fileChanged = true;
-    byId('filename').textContent = file.name;
-    byId('file-info').hidden = false;
-    notice('');
-  } catch {
-    if (fileVersion === version) notice('يُقبل ملف TXT بترميز UTF-8 حتى ٢٠ ألف حرف. قراءة PDF والصور غير متاحة.');
-  } finally {
-    if (fileVersion === version) { reading = 0; event.target.value = ''; }
-  }
-};
-
 window.addEventListener('afterprint',()=>log.querySelector('.printing')?.classList.remove('printing'));
 // Safari can pan the visual viewport as well as shrink it. Android may resize
 // the layout viewport instead. Position the shell against the visible rectangle once per frame.

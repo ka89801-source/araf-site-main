@@ -10,6 +10,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const { verifyLegalReferences, createSourceReader, sourceURL } = require('./_legal-verification');
 
 const services = require('../lib/workspace/services.cjs');
+const catalog = require('../assistant-services');
 const documents = require('../lib/workspace/documents.cjs');
 const mantuq = require('./_mantuq');
 const {retrieveArticles} = require('./_legal-library');
@@ -147,7 +148,7 @@ function inputCase(body) {
       !turn ||
       !['clarification', 'followup'].includes(turn.kind) ||
       !bounded(turn.question, 6000) ||
-      !bounded(turn.answer, 18000) ||
+      !bounded(turn.answer, body.service ? 60000 : 18000) ||
       !bounded(turn.topic ?? '', 160) ||
       !turn.question.trim()
     ) {
@@ -756,6 +757,9 @@ async function processCase(item, progress, signal, metrics) {
   }
   if (decision?.route === 'ask') return decision.clarification;
   if (decision?.route !== 'analyze') throw new ApiError(502,'intake','تعذر تحديد الاستيضاح اللازم. أعد المحاولة.');
+  if (item.task.source && plan.has_source===false) {
+    return {kind:'clarification',topic:'source',question:catalog[item.task.id][1],choices:[]};
+  }
   const analysisPlan = {issues:plan.issues, research_topics:publicTopics(plan.research_topics),
     known_facts:plan.known_facts, possible_characterizations:plan.possible_characterizations,
     complexity:plan.complexity, conditional:decision.conditional, unresolved:decision.unresolved,
@@ -857,6 +861,12 @@ async function processCase(item, progress, signal, metrics) {
       judgments: wantsResearch ? parsed.judicial_references : []
     });
   } finally { reader.stop(); }
+  if (task.draft && !checked.qualifiedAnswer?.trim()) {
+    throw new ApiError(502,'empty','لم تصل مسودة قابلة للعرض. أعد المحاولة.');
+  }
+  if (task.draft && checked.qualifiedAnswer.trim()!==parsed.answer.trim()) {
+    checked.note='حُذفت من المسودة عبارات تعذّر توثيقها. راجع اكتمال البنود والإحالات قبل استخدامها.';
+  }
   const {elapsedMs, findings, matched, supported, needsReview, missingArticles} = checked;
   Object.assign(metrics,{verifyMs:elapsedMs,matched,referenceCount:findings.length});
   const counts = {};
@@ -868,11 +878,26 @@ async function processCase(item, progress, signal, metrics) {
     kind:'answer', type:task.draft ? task.label : type, service:task.id,
     ...(task.changes ? {differences:task.changes} : {}),
     ...(calculations.length ? {calculations} : {}),
-    ...(task.draft ? {editable:true} : {}),
+    ...(task.draft ? {editable:true,draftText:checked.qualifiedAnswer,referenceNote:checked.note} : {}),
     content:renderMarkdown([checked.qualifiedAnswer, checked.note].filter(Boolean).join('\n\n')),
     sources:checked.sources, citations:checked.citations,
     verification:{elapsedMs, matched, supported, needsReview, missingArticles, findings}
   };
+}
+
+// USD per million tokens from the account's actual rate card. Never guess prices.
+function tokenCost(metrics,rateCard=process.env.AARAF_AI_RATES) {
+  if (!rateCard) return null;
+  let rates;
+  try {rates=JSON.parse(rateCard);} catch {return null;}
+  let cost=0;
+  for (const [model,phase] of [[PLAN_MODEL,metrics.plan],[ANSWER_MODEL,metrics.research]]) {
+    if(!phase.calls)continue;
+    const r=rates?.[model];
+    if(phase.calls!==phase.metered||![r?.input,r?.cached,r?.output].every(n=>Number.isFinite(n)&&n>=0))return null;
+    cost+=(phase.input-phase.cached)*r.input+phase.cached*r.cached+phase.output*r.output;
+  }
+  return cost/1e6;
 }
 
 module.exports = async function handler(req, res) {
@@ -991,6 +1016,7 @@ module.exports = async function handler(req, res) {
         : req.body;
 
     if(body?.operation==='word'){
+      metrics.service='word';
       if(!bounded(body.text,160000)||!body.text.trim()||body.text.split('\n').length>5000)bad('تعذر تصدير هذا النص.');
       const bytes=documents.word(body.text);
       res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
@@ -999,7 +1025,7 @@ module.exports = async function handler(req, res) {
       return res.end(Buffer.from(bytes));
     }
     if(body?.operation==='extract'){
-      metrics.service='extract';
+      metrics.service=typeof body.service==='string'&&Object.hasOwn(catalog,body.service)?body.service:'extract';
       const result=await documents.read(body.file,signal,async image=>{
         const {parsed}=await responseAPI({model:ANSWER_MODEL,
           input:[{role:'user',content:[{type:'input_image',image_url:'data:image/jpeg;base64,'+image,detail:'high'}]}],
@@ -1096,13 +1122,13 @@ module.exports = async function handler(req, res) {
   } finally {
     req.off?.('aborted', onAbort);
     res.off?.('close',onClose);
-    console.info('aaraf.metrics',JSON.stringify({...metrics,totalMs:Date.now()-start}));
+    console.info('aaraf.metrics',JSON.stringify({...metrics,tokenUsd:tokenCost(metrics),totalMs:Date.now()-start}));
   }
 };
 
 // Helpers for local testing only.
 module.exports._test = {
-  inputCase,
+  inputCase, tokenCost,
   validSource,
   renderMarkdown,
   sourcesOf

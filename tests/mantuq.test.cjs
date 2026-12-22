@@ -360,7 +360,7 @@ test('report keeps ordered references, single safe links, copy, print and lawyer
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>{
       const url = new URL(route.request().url());
-      if (url.hostname!=='qa.test' || !/^\/free-assistant(?:-mark)?\.(?:js|html|css|png)$/.test(url.pathname)) return route.abort();
+      if (url.hostname!=='qa.test' || !/^\/(?:free-assistant(?:-mark)?|assistant-services|workspace)\.(?:js|html|css|png)$/.test(url.pathname)) return route.abort();
       return route.fulfill({path:require.resolve('..'+url.pathname)});
     });
     const link='https://laws.boe.gov.sa/qa';
