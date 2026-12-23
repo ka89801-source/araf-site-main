@@ -22,6 +22,7 @@ async function fixture(browser, width, reducedMotion = 'no-preference') {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== host) return route.abort();
+    if (url.search==='?capabilities=1') return route.fulfill({json:{attachments:false}});
     return route.fulfill({path:path.join(root,url.pathname)});
   });
   return {page,errors};
@@ -75,6 +76,8 @@ test('a failed roster does not leave a placeholder or disable the home page', op
   assert.equal(await page.evaluate(() => scrollY),0);
   await page.locator('#legalProblemButton').click();
   assert.ok(await page.locator('#homeOrderModal').isVisible());
+  await page.locator('#homeAttachments').waitFor({state:'hidden'});
+  assert.match(await page.locator('label[for=homeAttachments]').textContent(),/دون مرفقات/);
   assert.deepEqual(errors, []);
 });
 
@@ -128,10 +131,54 @@ test('one touch opens the legal problem form even before parsing finishes or whe
         hold.resolve();
         await page.waitForLoadState();
         assert.ok(await page.locator('#homeOrderModal').isVisible());
+  await page.locator('#homeAttachments').waitFor({state:'hidden'});
+  assert.match(await page.locator('label[for=homeAttachments]').textContent(),/دون مرفقات/);
         assert.equal(await page.evaluate(()=>document.activeElement.id),'homeDetails');
         assert.equal(await page.evaluate(()=>dataLayer.filter(e=>e.event==='service_form_open').length),1);
         assert.deepEqual(errors,[]);
       } finally {hold.resolve();await page.close();}
     });
+  }
+});
+
+test('legal pages share styles and internal navigation skips the landing animation', options, async t => {
+  const browser=await openBrowser(t);
+  for(const width of [320,390,1366]){
+    const {page,errors}=await fixture(browser,width,'reduce');
+    const base='https://'+host+'/';
+    const visits=[];
+    page.on('framenavigated',f=>{if(f===page.mainFrame())visits.push(new URL(f.url()).pathname);});
+    const follow=async (selector,file)=>{
+      await Promise.all([page.waitForURL(base+file+'.html'),page.locator(selector).first().evaluate(a=>a.click())]);
+    };
+    let styles;
+    for(const file of ['terms','privacy']){
+      await page.goto(base+file+'.html');
+      assert.doesNotMatch(await page.locator('main').innerText(),/مسودة|تنتظر اعتماد/);
+      const layout=await page.evaluate(()=>{
+        const card=getComputedStyle(document.querySelector('.terms-card'));
+        return [card.borderRadius,card.padding,card.backgroundColor,getComputedStyle(document.querySelector('h1')).fontFamily];
+      });
+      assert.notEqual(layout[0],'0px');
+      if(styles)assert.deepEqual(layout,styles);
+      styles=layout;
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await follow('.back-link','home');
+    }
+    for(const file of ['services','cases']){
+      await follow('a[href="'+file+'.html"]',file);
+      await follow('[data-previous-page]','home');
+      await follow('a[href="choose-service.html"]','choose-service');
+      await follow('a[href="'+file+'.html"]',file);
+      await follow('[data-previous-page]','choose-service');
+      await follow('.brand','home');
+    }
+    for(const file of ['home','about','all-services','choose-service','services','cases']){
+      await page.goto(base+file+'.html');
+      assert.equal(await page.locator('.brand-sub,.wl-brand-tag').first().evaluate(e=>getComputedStyle(e).letterSpacing),'normal');
+    }
+    assert.ok(!visits.some(url=>['/','/index.html','/platform'].includes(url)));
+    assert.deepEqual(errors,[]);
+    await page.close();
   }
 });

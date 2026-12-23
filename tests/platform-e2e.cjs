@@ -12,6 +12,7 @@ const prices=require('../service-prices.js');
   p.on('dialog',async d=>d.dismiss());
   await p.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.host!=='test.local')return r.abort();
+    if(u.search==='?capabilities=1')return r.fulfill({json:{attachments:true}});
     if(u.pathname.startsWith('/api/')){
       const data=r.request().postDataJSON();calls.push({path:u.pathname,data});
       if(fail){fail=false;return r.abort();}

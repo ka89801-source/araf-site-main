@@ -159,7 +159,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     font-size:10px;
     font-weight:500;
     color:var(--gdl);
-    letter-spacing:1px;
+    letter-spacing:normal;word-spacing:normal;
     display:block;
   }
 
@@ -1287,7 +1287,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   <div class="wl-container">
     <div class="topbar">
-      <a class="brand" href="index.html">
+      <a class="brand" href="home.html">
         <span class="brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
         <span>
           <span class="brand-name">أعراف</span>
@@ -1295,7 +1295,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </span>
       </a>
 
-      <a class="back-btn" href="choose-service.html">
+      <a class="back-btn" data-previous-page href="choose-service.html">
         <span>العودة للصفحة السابقة</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -1636,7 +1636,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </section>
 
 <!-- ================= الدعم الفني ================= -->
-<section class="support-section">
+<section class="support-section" id="support">
   <div class="wl-container">
     <div class="support-strip wl-reveal">
       <div class="support-icon" aria-hidden="true">
@@ -1894,6 +1894,7 @@ function pushServiceTrackingEvent(eventName, serviceName, receipt) {
     var orderForm = document.getElementById('orderForm');
     if(orderForm){
       orderForm.reset();
+    window.AarafIntake?.prepareFiles?.(orderForm);
     }
 
     try{

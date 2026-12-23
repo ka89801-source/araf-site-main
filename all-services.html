@@ -234,7 +234,7 @@ textarea{
   font-size:10px;
   font-weight:500;
 
-  letter-spacing:1px;
+  letter-spacing:normal;word-spacing:normal;
 }
 
 .home-btn{
@@ -2963,6 +2963,7 @@ function openOrder(options){
 
 
   form.reset();
+    window.AarafIntake?.prepareFiles?.(form);
 
 
   document.getElementById(

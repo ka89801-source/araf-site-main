@@ -1,4 +1,27 @@
 'use strict';
+// Return to the actual referring service page, never the welcome screen.
+document.addEventListener('DOMContentLoaded',()=>{
+  const back=document.querySelector('[data-previous-page]');
+  if(!back || !document.referrer)return;
+  const previous=new URL(document.referrer);
+  if(previous.origin!==location.origin)return;
+  if(['/','/platform','/index.html'].includes(previous.pathname))back.href='home.html';
+  else if(/^\/(home|all-services|choose-service|free-assistant|services|cases|about|privacy|terms)\.html$/.test(previous.pathname)
+    && previous.pathname!==location.pathname){
+    back.href=previous.pathname;
+    // Restore scroll position and in-page state when the history entry is known.
+    const nav=window.navigation;
+    const entry=nav?.currentEntry && nav.entries()[nav.currentEntry.index-1];
+    if(entry?.url && new URL(entry.url).pathname===previous.pathname){
+      back.addEventListener('click',event=>{
+        if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+        if(nav.entries()[nav.currentEntry.index-1]?.key!==entry.key)return;
+        event.preventDefault();
+        history.back();
+      });
+    }
+  }
+});
 window.AarafIntake=(()=>{
   const memory=new Map();
   function read(key){try{return sessionStorage.getItem(key)||memory.get(key);}catch{return memory.get(key);}}
@@ -8,6 +31,29 @@ window.AarafIntake=(()=>{
     let binary='';
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
+  }
+  let capability;
+  async function prepareFiles(form){
+    const input=form.querySelector('input[type="file"]');
+    if(!input)return;
+    const label=input.labels[0];
+    if(!label)return;
+    const original=label.dataset.caption ||= label.textContent.trim();
+    if(!input.files.length){
+      input.disabled=input.hidden=true;
+      input.style.display='none';
+      label.textContent='يمكن تقديم الطلب دون مرفقات.';
+    }
+    if(!capability || Date.now()>capability.until){
+      const pending=fetch('/api/create-service-request?capabilities=1')
+        .then(r=>r.ok?r.json():null).catch(()=>null);
+      capability={until:Date.now()+60000,pending};
+    }
+    const available=(await capability.pending)?.attachments;
+    if(input.files.length)return; // Never silently discard a selection.
+    input.disabled=input.hidden=available!==true;
+    input.style.display=input.hidden?'none':'';
+    label.textContent=input.hidden?'يمكنك إرسال الطلب الآن دون مرفقات، وتنسيق تسليم المستندات مع المختص عند التواصل.':original;
   }
   async function submit(endpoint,fields,selection,button,{reuseReceipt=false}={}){
     const files=Array.from(selection||[]);
@@ -33,19 +79,20 @@ window.AarafIntake=(()=>{
     });
     if(response.ok){
       const data=await response.clone().json();
-      if(data.success && data.request?.id){
-        write('aaraf.conversion.'+data.request.id,token);
-        // Reuse the token on identical subscription requests in this tab.
-        if(!reuseReceipt)forget(key);
-      }
+      if(!data.success || !data.request?.id)throw Error('لم يصل رقم الطلب. أعد الإرسال بنفس البيانات.');
+      write('aaraf.conversion.'+data.request.id,token);
+      // Reuse the token on identical subscription requests in this tab.
+      if(!reuseReceipt)forget(key);
     }
     return response;
   }
   function track(receipt,event){
     const key='aaraf.event.'+event.event+'.'+receipt;
     if(read(key))return;
-    (window.dataLayer ||= []).push({...event,event_id:'request-'+(read('aaraf.conversion.'+receipt)||crypto.randomUUID())});
-    write(key,'1');
+    try{
+      (window.dataLayer ||= []).push({...event,event_id:'request-'+(read('aaraf.conversion.'+receipt)||crypto.randomUUID())});
+      write(key,'1');
+    }catch{/* Analytics cannot undo a confirmed receipt. */}
   }
-  return {submit,track};
+  return {submit,track,prepareFiles};
 })();

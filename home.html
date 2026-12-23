@@ -126,7 +126,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       font-size:10px;
       font-weight:500;
       color:var(--gdl);
-      letter-spacing:1px;
+      letter-spacing:normal;word-spacing:normal;
       display:block;
     }
 
@@ -2672,7 +2672,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     <header class="wl-navbar">
       <div class="wl-container wl-navbar-inner">
-        <a href="index.html" class="wl-brand">
+        <a href="home.html" class="wl-brand">
           <span class="wl-brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
           <span>
             <span class="wl-brand-name">أعراف</span>
@@ -3614,7 +3614,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div class="wl-footer-grid">
 
         <div>
-          <a href="index.html" class="wl-brand">
+          <a href="home.html" class="wl-brand">
             <span class="wl-brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
             <span>
               <span class="wl-brand-name">أعراف</span>
@@ -3870,6 +3870,7 @@ function openHomeOrder(serviceName, price){
 
   if(form){
     form.reset();
+    window.AarafIntake?.prepareFiles?.(form);
   }
 
 

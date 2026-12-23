@@ -129,6 +129,7 @@ test('homepage legal problem journeys reach the operational table once after a l
       await page.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.hostname !== 'test.local') return route.abort();
+        if (url.search==='?capabilities=1') return route.fulfill({json:{attachments:true}});
         if (url.pathname === '/api/create-service-request') {
           const result = await send('service', route.request().postDataJSON());
           if (++attempts === 1) return route.abort();
