@@ -38,14 +38,19 @@ function questionFor(fact, history) {
   // Allow a genuinely different question about an unresolved fact once.
   // The planner must describe a new discriminating fact, not paraphrase.
   if (same.length >= 2 && fact.state !== 'conflict') return null;
-  for (const value of (same.length && fact.state !== 'conflict' ? [fact.alternative] : [fact.question, fact.alternative])) {
+  // On a targeted repair the model must explicitly distinguish a new
+  // fact from a mere rewording. Exact/near repeats are still blocked below.
+  const separate = same.length === 1 && fact.distinct === true && fact.state !== 'conflict';
+  for (const value of (same.length && fact.state !== 'conflict' && !separate ? [fact.alternative] : [fact.question, fact.alternative])) {
     const proposed = clean(value,500);
     // The report model may append a second question. Leave it to the next turn.
     const end = proposed.search(/[؟?]/u);
     const question = end >= 0 ? proposed.slice(0,end+1) : proposed;
     const compound = end >= 0 && Boolean(proposed.slice(end+1).trim());
     if (!question || [...asked].some(prior=>similarQuestion(question,prior))) continue;
-    return {kind:'clarification', question, topic:clean(fact.key,120),
+    const key=clean(fact.key,120);
+    const topic=separate ? key.slice(0,110)+'_'+history.length : key;
+    return {kind:'clarification', question, topic,
       reason:clean(fact.reason,400),
       choices:!compound && value===fact.question && Array.isArray(fact.choices)
         ? [...new Set(fact.choices.map(c=>clean(c,120)).filter(Boolean))].slice(0,4):[]};
@@ -89,7 +94,9 @@ function decideCase(plan, item, {historyLimit=36}={}) {
     for (const fact of pending) {
       const clarification=questionFor(fact,history);
       if (!clarification) continue;
-      const deferred = pending.filter(other=>other!==fact).map(other=>clean(other.key,120));
+      // Don't put the rejected repeat back into the next turn's checklist.
+      const deferred = pending.filter(other=>other!==fact && (!plan.next || questionFor(other,history)))
+        .map(other=>clean(other.key,120));
       const remaining = new Map();
       for (const key of [...deferred,...deferredKeys,...unaccounted]) {
         const id = normalize(key);
@@ -98,13 +105,17 @@ function decideCase(plan, item, {historyLimit=36}={}) {
       clarification.pendingTopics = [...remaining.values()].slice(0,24);
       return {route:'ask',clarification};
     }
-    if (plan.next && plan.action==='ask') return {route:'repair_plan'};
-    if (unaccounted.length) return {route:'repair_plan',unaccounted};
+    if (plan.next && plan.action==='ask') {
+      const reason = !pending.length ? 'closed_or_minor' :
+        history.some(t=>sameFact(t,plan.next)) ? 'repeated_topic' : 'invalid_question';
+      return {route:'repair_plan',reason};
+    }
+    if (unaccounted.length) return {route:'repair_plan',reason:'pending_topics',unaccounted};
     if (plan.factual_basis==='described' && !known.size && !facts.length && !plan.open_facts.length) {
       return {route:'repair_plan'};
     }
     if (plan.action==='ask' && !plan.open_facts.length) return {route:'repair_plan'};
-    if (plan.factual_basis==='label_only' && !facts.length) return {route:'repair_plan'};
+    if (plan.factual_basis==='label_only' && !facts.length) return {route:'repair_plan',reason:'label_only'};
     // An actionable fact with malformed question is a planner defect, not readiness.
     for (const fact of pending) {
       const previous=history.filter(t=>sameFact(t,fact));
@@ -119,4 +130,4 @@ function researchProfile(plan) {
   if (plan.complexity==='complex') return {effort:'medium',context:'medium',maxToolCalls:4,maxOutputTokens:6500};
   return {effort:'low',context:'medium',maxToolCalls:2,maxOutputTokens:plan.complexity==='simple' ? 2800 : 4200};
 }
-module.exports={decideCase,researchProfile,declined,similarQuestion};
+module.exports={decideCase,researchProfile,declined,similarQuestion,topicKey:normalize};

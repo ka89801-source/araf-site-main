@@ -214,3 +214,72 @@ test('a repeated compact question about an unknown fact is reconsidered before a
   assert.equal(result.question,payFact.question);
   assert.ok(calls.every(c=>!c.tools));
 });
+
+const separation = {
+  query:'أريد المطالبة بتعويض بسبب رسائل أدت إلى انفصالنا',interactive:true,
+  turns:[
+    {kind:'clarification',topic:'messages',question:'هل عندك نسخة من الرسائل أو دليل آخر على ما أرسله لزوجتك؟',answer:'صورت المحادثات'},
+    {kind:'clarification',topic:'divorce',question:'هل وقع الطلاق بينكما، أم أن الانفصال حتى الآن دون طلاق؟',answer:'وقع الطلاق'}
+  ],
+  pendingTopics:['damage']
+};
+const contentFact = {key:'messages',issue:'مضمون الرسائل',state:'missing',impact:'critical',
+  question:'ماذا ورد في الرسائل؟',alternative:'',reason:'لتحديد طبيعة التصرف.',choices:[]};
+const askPlan = (next,other) => ({decision:{action:'ask',case_start_turn:-1,use_document:false,
+  next,deferred:[],closed:[],other}});
+
+test('a distinct question about the contents of existing evidence survives a reused key',async t=>{
+  const {result,calls,events}=await run(t,separation,[
+    askPlan(contentFact),askPlan({...contentFact,distinct:true},null)
+  ]);
+  assert.equal(calls.length,2);
+  const retry=JSON.parse(calls[1].input);
+  assert.equal(retry.latest,'وقع الطلاق');
+  assert.equal(retry.repair.reason,'repeated_topic');
+  assert.equal(retry.conversation[0].answer,'صورت المحادثات');
+  assert.ok(calls.every(c=>!c.tools));
+  assert.deepEqual(events.filter(e=>e.event==='stage').map(e=>e.stage),['understand']);
+  assert.equal(result.kind,'clarification');
+  assert.equal(result.question,contentFact.question);
+  assert.notEqual(result.topic,'messages');
+  assert.deepEqual(result.pendingTopics,['damage']);
+});
+
+test('a repeated divorce question is blocked even when marked distinct and is not requeued',async t=>{
+  const previous=separation.turns[1];
+  const repeat={...contentFact,key:previous.topic,question:previous.question};
+  const other={...contentFact,key:'message_content',distinct:true};
+  const {result,calls}=await run(t,separation,[askPlan(repeat),askPlan({...repeat,distinct:true},other)]);
+  assert.equal(result.question,other.question);
+  assert.deepEqual(result.pendingTopics,['damage']);
+  assert.equal(calls.length,2);
+  const ask=calls[1].text.format.schema.properties.decision.anyOf[1];
+  assert.ok(ask.required.includes('other'));
+  assert.ok(ask.properties.next.required.includes('distinct'));
+});
+
+test('a targeted review accounts for renamed and unknown issues without losing uncertainty',async t=>{
+  const plan={...ready,known_facts:[{key:'separation_status',fact:'وقع الطلاق',source:'client'}],
+    research_topics:[],mantuq_scope:'none',factual_basis:'described'};
+  const {result,calls}=await run(t,{...separation,pendingTopics:['divorce','damage']},[
+    {decision:plan},{decision:{...plan,review:{t0:'established',t1:'unknown'}}},
+    {answer:'يلزم تقدير الضرر في ضوء ما يمكن إثباته.'}
+  ]);
+  assert.equal(result.kind,'answer');
+  assert.deepEqual(JSON.parse(calls[1].input).repair.unaccounted_topics,['divorce','damage']);
+  const review=calls[1].text.format.schema.properties.decision.anyOf[2].properties.review;
+  assert.deepEqual(review.required,['t0','t1']);
+  assert.equal(review.additionalProperties,false);
+  const analysis=JSON.parse(calls[2].input).analysis_plan;
+  assert.equal(analysis.conditional,true);
+  assert.deepEqual(analysis.unresolved.map(f=>[f.key,f.state]),[['damage','unknown']]);
+  assert.deepEqual(analysis.known_facts,plan.known_facts);
+});
+
+test('explicitly skipped facts stay closed when a repair claims a new question',async t=>{
+  const body={...separation,turns:[{...separation.turns[0],answer:'لا أعرف',skipped:true}]};
+  const other={...contentFact,key:'damage',question:'ما الضرر الذي وقع عليك؟',distinct:true};
+  const {result,calls}=await run(t,body,[askPlan(contentFact),askPlan({...contentFact,distinct:true},other)]);
+  assert.equal(result.question,other.question);
+  assert.ok(calls.every(c=>!c.tools));
+});
