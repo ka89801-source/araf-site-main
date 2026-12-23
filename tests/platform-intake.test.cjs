@@ -153,7 +153,7 @@ test('homepage legal problem journeys reach the operational table once after a l
       assert.equal(await page.locator('.wl-hero-actions .wl-btn-outline-light').count(), 2);
       await page.waitForFunction(() => window.dataLayer.some(d => d.event === 'legal_problem_view'));
       const box = await start.boundingBox();
-      const servicesBox = await page.locator('.wl-hero-actions a[href="#services"]').boundingBox();
+      const servicesBox = await page.locator('.wl-hero-actions a[href="all-services.html"]').boundingBox();
       assert.equal(box.height, servicesBox.height);
       assert.ok(box.y >= 0 && box.y + box.height <= 800, 'primary action in first viewport');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

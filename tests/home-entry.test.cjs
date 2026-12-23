@@ -182,3 +182,52 @@ test('legal pages share styles and internal navigation skips the landing animati
     await page.close();
   }
 });
+
+test('WhatsApp follows page and dialog state, browse opens both service groups', options, async t => {
+  const browser=await openBrowser(t);
+  for(const width of [390,1366]){
+    const {page,errors}=await fixture(browser,width);
+    const visit=file=>page.goto('https://'+host+'/'+file+'.html');
+    const link=page.locator('#arafWhatsapp');
+    const press=async selector=>{
+      const control=page.locator(selector).first();
+      if(width<600)await control.tap();else await control.click();
+    };
+    for(const file of ['index','about','privacy','terms','choose-service','login','payment','services','cases','home']){
+      await visit(file);
+      assert.equal(await link.count(),1,file);
+      assert.equal(await link.isVisible(),true,file);
+      assert.equal(new URL(await link.getAttribute('href')).pathname,'/966536448868');
+      assert.ok(await link.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+      }),file);
+      if(file==='cases'||file==='services'){
+        await press('button.order-btn[onclick^="openOrder"]');
+        assert.equal(await link.isVisible(),false);
+        await press('#orderModal [onclick="closeOrder()"]');
+        assert.equal(await link.isVisible(),true);
+      }
+    }
+    await press('#legalProblemButton');
+    assert.equal(await link.isVisible(),false);
+    await press('.home-order-close');
+    assert.equal(await link.isVisible(),true);
+    await press('.wl-hero-actions a[href="all-services.html"]');
+    await page.waitForURL('**/all-services.html');
+    assert.equal(await link.isVisible(),true);
+    assert.equal(await page.locator('[data-filter="all"].active').count(),1);
+    for(const group of ['direct','case']){
+      const cards=page.locator('.service-card[data-group="'+group+'"]:visible');
+      assert.ok(await cards.count()>0);
+      await press('.service-card[data-group="'+group+'"] .request-btn');
+      assert.equal(await link.isVisible(),false);
+      await press('#orderModal [onclick="closeOrder()"]');
+      assert.equal(await link.isVisible(),true);
+    }
+    await visit('free-assistant');
+    assert.equal(await link.count(),0);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});
