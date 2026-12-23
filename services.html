@@ -1684,7 +1684,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <textarea id="details" placeholder="اشرح طلبك القانوني باختصار، وأي تفاصيل تساعد على فهم احتياجك" required></textarea>
           </div>
           <div class="field full">
-            <label for="attachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت</label>
+            <label for="attachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.</label>
             <input accept=".pdf,.docx,.jpg,.jpeg,.png" id="attachments" multiple type="file"/>
           </div>
         </div>
@@ -1791,6 +1791,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <label for="supportProblem">وصف المشكلة</label>
         <textarea id="supportProblem" placeholder="اشرح المشكلة التي واجهتك بوضوح"></textarea>
       </div>
+      <div class="support-field" hidden style="display:none">
+        <label for="customAttachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.</label>
+        <input accept=".pdf,.docx,.jpg,.jpeg,.png" id="customAttachments" multiple type="file"/>
+      </div>
       <button class="support-submit" id="supportSubmit" type="submit">إرسال المشكلة</button>
       <div class="support-msg" id="supportMsg"></div>
     </form>
@@ -1894,7 +1898,6 @@ function pushServiceTrackingEvent(eventName, serviceName, receipt) {
     var orderForm = document.getElementById('orderForm');
     if(orderForm){
       orderForm.reset();
-    window.AarafIntake?.prepareFiles?.(orderForm);
     }
 
     try{
@@ -2057,6 +2060,10 @@ showOrderSuccess();
   });
 
   function openSupportModal(mode){
+    var files = document.getElementById('customAttachments');
+    files.disabled = files.parentElement.hidden = mode !== 'custom';
+    files.parentElement.style.display = files.disabled ? 'none' : '';
+    if(files.disabled) files.value = '';
     var modal = document.getElementById('supportModal');
     var title = document.querySelector('.support-modal-title');
     var labels = document.querySelectorAll('.support-field label');
@@ -2142,8 +2149,7 @@ showOrderSuccess();
               customer_phone: phone,
               service_type: 'الخدمات المباشرة',
               service_name: 'طلب خدمة غير موجودة',
-              details: problem,
-              attachments: []
+              details: problem
             }
           : {
               name: name,
@@ -2151,7 +2157,8 @@ showOrderSuccess();
               problem: problem
             };
 
-        var res = await AarafIntake.submit(endpoint, requestData, [], btn);
+        var res = await AarafIntake.submit(endpoint, requestData,
+          isCustomService ? document.getElementById('customAttachments').files : [], btn);
 
         var data = await res.json();
 

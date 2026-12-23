@@ -12,7 +12,6 @@ const prices=require('../service-prices.js');
   p.on('dialog',async d=>d.dismiss());
   await p.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.host!=='test.local')return r.abort();
-    if(u.search==='?capabilities=1')return r.fulfill({json:{attachments:true}});
     if(u.pathname.startsWith('/api/')){
       const data=r.request().postDataJSON();calls.push({path:u.pathname,data});
       if(fail){fail=false;return r.abort();}
@@ -26,7 +25,7 @@ const prices=require('../service-prices.js');
   for(const [f,selector,close,submit,input,phone,details,file,success] of [
     ['home','.wl-price-btn','closeHomeOrder','#homeOrderForm [type=submit]','#homeFullName','#homePhone','#homeDetails','#homeAttachments','#homeOrderSuccess'],
     ['services','button[onclick^=openOrder]','closeOrder','#orderForm [type=submit]','#fullName','#phone','#details','#attachments','#orderSuccessModal'],
-    ['cases','.order-btn','closeOrder','#submitBtn','#customerName','#customerPhone','#caseDetails',null,'#caseSuccessModal'],
+    ['cases','.order-btn','closeOrder','#submitBtn','#customerName','#customerPhone','#caseDetails','#caseAttachments','#caseSuccessModal'],
     ['all-services','.request-btn','closeOrder','#orderSubmit','#fullName','#phone','#details','#attachments','#successModal']]){
     await go(f);
     const count=await p.locator(selector).count();assert.ok(count>=4);
@@ -44,8 +43,12 @@ const prices=require('../service-prices.js');
   for(const f of ['services','cases'])for(const mode of ['custom','support']){
     await go(f);await p.evaluate(([f,m])=>window.openSupportModal(m==='support'?'support':f==='cases'?'custom-case':'custom'),[f,mode]);
     await fill('#supportName','تجربة');await fill('#supportPhone','0501234567');await fill('#supportProblem','اختبار');
+    const customFiles=p.locator('#customAttachments');
+    assert.equal(await customFiles.isVisible(),mode==='custom');
+    if(mode==='custom')await customFiles.setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')});
     await click('#supportSubmit');await p.waitForFunction(()=>document.querySelector('#supportMsg').textContent.includes('بنجاح'));
     assert.equal(calls.at(-1).path,mode==='support'?'/api/support':'/api/create-service-request');
+    assert.equal(calls.at(-1).data.attachments?.[0].name,mode==='custom'?'test.pdf':undefined);
     console.log('PASS',width,f,mode);
   }
   await go('all-services');

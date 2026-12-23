@@ -32,29 +32,6 @@ window.AarafIntake=(()=>{
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
   }
-  let capability;
-  async function prepareFiles(form){
-    const input=form.querySelector('input[type="file"]');
-    if(!input)return;
-    const label=input.labels[0];
-    if(!label)return;
-    const original=label.dataset.caption ||= label.textContent.trim();
-    if(!input.files.length){
-      input.disabled=input.hidden=true;
-      input.style.display='none';
-      label.textContent='يمكن تقديم الطلب دون مرفقات.';
-    }
-    if(!capability || Date.now()>capability.until){
-      const pending=fetch('/api/create-service-request?capabilities=1')
-        .then(r=>r.ok?r.json():null).catch(()=>null);
-      capability={until:Date.now()+60000,pending};
-    }
-    const available=(await capability.pending)?.attachments;
-    if(input.files.length)return; // Never silently discard a selection.
-    input.disabled=input.hidden=available!==true;
-    input.style.display=input.hidden?'none':'';
-    label.textContent=input.hidden?'يمكنك إرسال الطلب الآن دون مرفقات، وتنسيق تسليم المستندات مع المختص عند التواصل.':original;
-  }
   async function submit(endpoint,fields,selection,button,{reuseReceipt=false}={}){
     const files=Array.from(selection||[]);
     if(files.length>3 || files.some(f=>!f.size || !/\.(?:pdf|docx|png|jpe?g)$/i.test(f.name)) ||
@@ -94,5 +71,5 @@ window.AarafIntake=(()=>{
       write(key,'1');
     }catch{/* Analytics cannot undo a confirmed receipt. */}
   }
-  return {submit,track,prepareFiles};
+  return {submit,track};
 })();

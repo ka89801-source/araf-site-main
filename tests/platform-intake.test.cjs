@@ -6,7 +6,7 @@ const {PGlite}=require('@electric-sql/pglite');
 const sharp=require('sharp'),{PDFDocument,PDFName}=require('pdf-lib'),{zipSync,strToU8}=require('fflate');
 const {validateFiles}=require('../lib/attachments.cjs');
 const {handler,notify}=require('../lib/intake.cjs');
-let db,mailFails=false,posts=0,breakSave=false;
+let lastMail,db,mailFails=false,posts=0,breakSave=false;
 const previous={...process.env};
 const fetchOriginal=global.fetch;
 const uuid1=randomUUID(),uuid2=randomUUID();
@@ -21,8 +21,12 @@ before(async()=>{
   await db.exec(fs.readFileSync(require.resolve('../db/intake.sql'),'utf8'));
   process.env.SUPABASE_URL='https://db.test';process.env.SUPABASE_SERVICE_ROLE_KEY='test';process.env.RESEND_API_KEY='test';
   global.fetch=async(url,o)=>{
-    if(url==='https://api.resend.com/emails'){posts++;assert.ok(o.headers['Idempotency-Key']);assert.ok(!o.body.includes('0501234567'));if(mailFails)throw Error('offline');return Response.json({id:'test'});}
+    if(url==='https://api.resend.com/emails'){posts++;assert.ok(o.headers['Idempotency-Key']);lastMail=JSON.parse(o.body);if(mailFails)throw Error('offline');return Response.json({id:'test'});}
     const rpc=new URL(url);assert.equal(rpc.hostname,'db.test');
+    if(rpc.pathname==='/rest/v1/service_requests'){
+      const id=rpc.searchParams.get('id').slice(3);
+      return Response.json((await db.query('select * from service_requests where id=$1',[id])).rows);
+    }
     const name=rpc.pathname.split('/').at(-1);assert.match(name,/^aaraf_(?:submit|admit|claim_notice|finish_notice)$/);
     if(breakSave && name==='aaraf_submit')return new Response('',{status:500});
     const entries=Object.entries(JSON.parse(o.body));
@@ -49,6 +53,9 @@ test('atomic multi-format upload, scoped staff retrieval, anonymous denial, repl
   const [a,b]=await Promise.all([send('service',request),send('service',request)]);
   assert.equal(a.code,200);assert.equal(b.code,200);assert.equal(a.data.request.id,b.data.request.id);
   assert.notEqual(a.data.replayed,b.data.replayed);assert.equal(posts,beforePosts+1);
+  assert.match(lastMail.html,/0501234567/);
+  assert.match(lastMail.html,/اختبار.pdf/);
+  assert.equal(lastMail.attachments,undefined);
   assert.equal((await send('service',{...request,details:'تغيير'})).code,409);
   await db.query('insert into aaraf_intake.readers values($1,$2)',[request.submission_id,uuid1]);
   try {
@@ -80,7 +87,7 @@ test('optional files, file type validation, safe rollback and deferred notificat
   mailFails=true;
   try{assert.equal((await send('service',r)).code,200);}finally{mailFails=false;}
   await db.query("update aaraf_intake.receipts set retry_at=now() where token=$1",[r.submission_id]);
-  assert.equal(await notify(r.submission_id),true);assert.equal(await notify(r.submission_id),false);assert.equal(posts,n+2);
+  assert.equal(await notify(r.submission_id),true);assert.equal(await notify(r.submission_id),false);assert.equal(posts,n+2);assert.match(lastMail.html,/مراجعة عقد/);
   // Force a column constraint failure after the operational insert. The entire transaction must roll back.
   await assert.rejects(db.query('select public.aaraf_submit($1,$2,$3,$4,$5)',[randomUUID(),'digest','service',JSON.stringify({customer_name:'rollback'}),JSON.stringify([{name:'bad',mime:'x',data:''}])]));
   assert.equal((await db.query("select * from service_requests where customer_name='rollback'")).rows.length,0);

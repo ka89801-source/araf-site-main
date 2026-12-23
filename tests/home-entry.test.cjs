@@ -22,7 +22,6 @@ async function fixture(browser, width, reducedMotion = 'no-preference') {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== host) return route.abort();
-    if (url.search==='?capabilities=1') return route.fulfill({json:{attachments:false}});
     return route.fulfill({path:path.join(root,url.pathname)});
   });
   return {page,errors};
@@ -76,8 +75,8 @@ test('a failed roster does not leave a placeholder or disable the home page', op
   assert.equal(await page.evaluate(() => scrollY),0);
   await page.locator('#legalProblemButton').click();
   assert.ok(await page.locator('#homeOrderModal').isVisible());
-  await page.locator('#homeAttachments').waitFor({state:'hidden'});
-  assert.match(await page.locator('label[for=homeAttachments]').textContent(),/دون مرفقات/);
+  await page.locator('#homeAttachments').waitFor({state:'visible'});
+  assert.match(await page.locator('label[for=homeAttachments]').textContent(),/PDF/);
   assert.deepEqual(errors, []);
 });
 
@@ -131,8 +130,8 @@ test('one touch opens the legal problem form even before parsing finishes or whe
         hold.resolve();
         await page.waitForLoadState();
         assert.ok(await page.locator('#homeOrderModal').isVisible());
-  await page.locator('#homeAttachments').waitFor({state:'hidden'});
-  assert.match(await page.locator('label[for=homeAttachments]').textContent(),/دون مرفقات/);
+  await page.locator('#homeAttachments').waitFor({state:'visible'});
+  assert.match(await page.locator('label[for=homeAttachments]').textContent(),/PDF/);
         assert.equal(await page.evaluate(()=>document.activeElement.id),'homeDetails');
         assert.equal(await page.evaluate(()=>dataLayer.filter(e=>e.event==='service_form_open').length),1);
         assert.deepEqual(errors,[]);
