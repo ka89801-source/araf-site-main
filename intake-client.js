@@ -32,15 +32,22 @@ window.AarafIntake=(()=>{
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
   }
-  function readFile(file,index){
-    return new Promise((resolve,reject)=>{
-      const reader=new FileReader();
-      reader.onerror=reader.onabort=()=>reject(Error('تعذّرت قراءة المرفق رقم '+(index+1)+'. احفظه على جهازك ثم أعد اختياره.'));
-      reader.onload=()=>resolve({name:file.name,data:reader.result.slice(reader.result.indexOf(',')+1)});
-      reader.readAsDataURL(file);
-    });
+  // Warm the API on form interaction without sending any field or file.
+  let warmUntil=0;
+  document.addEventListener('focusin',event=>{
+    if(Date.now()<warmUntil || !event.target.closest?.('#homeOrderForm,#orderForm,#customerName,#customerPhone,#caseDetails,#caseAttachments,#supportForm'))return;
+    warmUntil=Date.now()+60000;
+    fetch('/api/create-service-request?capabilities=1',{cache:'no-store'}).catch(()=>{});
+  });
+  async function fileDigest(file,index){
+    try{
+      const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+      return {name:file.name,digest:encode(new Uint8Array(digest))};
+    }catch{throw Error('تعذّرت قراءة المرفق رقم '+(index+1)+'. احفظه على جهازك ثم أعد اختياره.');}
   }
   async function submit(endpoint,fields,selection,button,{reuseReceipt=false}={}){
+    // Reject incomplete fields locally before even reading a large document.
+    const payload={...fields,...window.AarafFields.validate(fields,endpoint==='/api/support')};
     const files=Array.from(selection||[]);
     if(files.length>3)throw Error('يمكنك إرفاق ثلاثة ملفات كحد أقصى.');
     for(const [index,file] of files.entries()){
@@ -54,22 +61,32 @@ window.AarafIntake=(()=>{
       }
     }
     if(files.reduce((n,f)=>n+f.size,0)>2*1024*1024)throw Error('يتجاوز مجموع المرفقات ٢ ميغابايت. اختر نسخة أصغر أو قلّل عدد الملفات.');
-    const payload={...fields};
     if(files.length)button.textContent='جارٍ تجهيز المرفقات…';
-    if(endpoint==='/api/create-service-request')payload.attachments=await Promise.all(files.map(readFile));
+    if(endpoint==='/api/create-service-request')payload.attachments=await Promise.all(files.map(fileDigest));
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([endpoint,payload])));
     const key='aaraf.pending.'+encode(new Uint8Array(digest));
     const token=read(key)||crypto.randomUUID();
     write(key,token);
     const response=await new Promise((resolve,reject)=>{
       const xhr=new XMLHttpRequest();
-      xhr.open('POST',endpoint);xhr.timeout=55000;xhr.setRequestHeader('Content-Type','application/json');
+      xhr.open('POST',endpoint);xhr.timeout=55000;
       xhr.upload.onprogress=e=>{
         if(files.length && e.lengthComputable)button.textContent=e.loaded===e.total?'جارٍ فحص المرفقات وحفظ الطلب…':'رفع المرفقات '+Math.floor(e.loaded*100/e.total)+'٪';
       };
       xhr.onerror=xhr.onabort=xhr.ontimeout=()=>reject(Error('تعذر تأكيد الاستلام. أعد الإرسال بنفس البيانات.'));
       xhr.onload=()=>resolve(new Response(xhr.responseText,{status:xhr.status}));
-      xhr.send(JSON.stringify({...payload,submission_id:token}));
+      const order={...payload,submission_id:token};
+      if(files.length){
+        delete order.attachments;
+        order.file_names=files.map(f=>f.name);
+        const form=new FormData();
+        form.append('order',JSON.stringify(order));
+        files.forEach(file=>form.append('file',file,'upload'));
+        xhr.send(form);
+      }else{
+        xhr.setRequestHeader('Content-Type','application/json');
+        xhr.send(JSON.stringify(order));
+      }
     });
     if(response.ok){
       const data=await response.clone().json();

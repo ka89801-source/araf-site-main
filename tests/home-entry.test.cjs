@@ -22,6 +22,7 @@ async function fixture(browser, width, reducedMotion = 'no-preference') {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== host) return route.abort();
+    if (url.search==='?capabilities=1') return route.fulfill({json:{attachments:true}});
     return route.fulfill({path:path.join(root,url.pathname)});
   });
   return {page,errors};

@@ -12,8 +12,12 @@ const prices=require('../service-prices.js');
   p.on('dialog',async d=>d.dismiss());
   await p.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.host!=='test.local')return r.abort();
+    if(u.search==='?capabilities=1')return r.fulfill({json:{attachments:true}});
     if(u.pathname.startsWith('/api/')){
-      const data=r.request().postDataJSON();calls.push({path:u.pathname,data});
+      const req=r.request();
+      const data=await require('../lib/intake-upload.cjs').readUpload({headers:req.headers(),
+        body:req.headers()['content-type'].startsWith('multipart/')?req.postDataBuffer():req.postDataJSON()});
+      calls.push({path:u.pathname,data});
       if(fail){fail=false;return r.abort();}
       return r.fulfill({json:{success:true,request:{id:String(calls.length)}}});
     }
@@ -30,11 +34,19 @@ const prices=require('../service-prices.js');
     await go(f);
     const count=await p.locator(selector).count();assert.ok(count>=4);
     for(let i=0;i<count;i++){await p.locator(selector).nth(i).evaluate(e=>e.click());await p.evaluate(name=>window[name](),close);}
-    await click(selector);await fill(input,'اختبار محلي');await fill(phone,'0501234567');await fill(details,'بيانات وهمية');
+    await click(selector);await fill(input,'اختبار محلي');await fill(phone,width===390?'+966 50 123 4567':'٠٥٠١٢٣٤٥٦٧');await fill(details,'بيانات وهمية');
     if(file)await p.locator(file).setInputFiles({name:'sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture-transport')});
-    if(f==='home'){fail=true;await click(submit);await p.waitForFunction(()=>!document.querySelector('#homeOrderForm [type=submit]').disabled);}
+    if(f==='home'){
+      await fill(phone,'+966500');
+      const before=calls.length;
+      await click(submit);
+      await p.waitForFunction(()=>!document.querySelector('#homeOrderForm [type=submit]').disabled);
+      assert.equal(calls.length,before);
+      assert.equal(await p.locator(file).evaluate(e=>e.files.length),1);
+      await fill(phone,'+966501234567');
+      fail=true;await click(submit);await p.waitForFunction(()=>!document.querySelector('#homeOrderForm [type=submit]').disabled);}
     await click(submit);await p.waitForFunction(s=>document.querySelector(s).classList.contains('show'),success);
-    const data=calls.at(-1).data;assert.ok(Object.hasOwn(prices,data.service_name));assert.ok(data.submission_id);
+    const data=calls.at(-1).data;assert.equal(data.customer_phone,'0501234567');assert.ok(Object.hasOwn(prices,data.service_name));assert.ok(data.submission_id);
     if(file)assert.equal(Buffer.from(data.attachments[0].data,'base64').toString(),'fixture-transport');
     if(f==='home')assert.equal(data.submission_id,calls.at(-2).data.submission_id);
     assert.equal(await p.evaluate(()=>window.dataLayer.filter(d=>d.event==='service_request_submitted').length),1);

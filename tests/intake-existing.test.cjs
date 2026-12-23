@@ -198,3 +198,54 @@ test('specific attachment error identifies only the failed file and prevents par
   assert.doesNotMatch(denied.data.error,/sensitive/);
   assert.equal(rows.size,0);assert.equal(notices.length,0);
 });
+
+test('all supported Saudi mobile formats map to the same stored order and invalid input never starts upload processing',async t=>{
+  const {send,order,rows,notices}=setup(t);
+  for(const phone of ['+966500000000','\u200e+966 50 000 0000','٠٠٩٦٦٥٠٠٠٠٠٠٠٠','۰۵۰-۰۰۰-۰۰۰۰','966500000000','0500000000']){
+    const result=await send({...order,customer_phone:phone});
+    assert.equal(result.code,200,phone);
+    assert.equal(rows.get(result.data.request.id).customer_phone,'0500000000');
+  }
+  assert.equal(rows.size,1);assert.equal(notices.length,1);
+  for(const phone of ['05000000000','050000000','+965500000000','abcd0500000000','009660500000000','',null]){
+    const result=await send({...order,customer_phone:phone,attachments:[{}]});
+    assert.equal(result.code,400);
+    assert.match(result.data.error,/رقم جوال/);
+  }
+  const ticket=await send({name:'اختبار',phone:'+966 50 000 0000',submission_id:randomUUID(),problem:'فحص'},'support');
+  assert.equal(rows.get(ticket.data.request.id).phone,'0500000000');
+  assert.match((await send({...order,details:'س'.repeat(3001)})).data.error,/وصف الطلب.*3000/);
+});
+
+test('mobile form with Arabic PDF name reaches storage and email unchanged via binary multipart and legacy JSON',async t=>{
+  const {handler,rows,notices,order,send}=setup(t);
+  const pdf=await require('pdf-lib').PDFDocument.create();
+  pdf.addPage().drawText('Test Invoice');
+  const bytes=Buffer.from(await pdf.save());
+  const name='فاتورة - أعراف.pdf';
+  const payload={...order,customer_phone:'+966500000000',service_name:'مراجعة عقد'};
+  const multipart=async (fileNames,bytes)=>{
+    const form=new FormData();
+    form.append('order',JSON.stringify({...payload,file_names:fileNames}));
+    form.append('file',new Blob([bytes]),'upload');
+    const body=new Response(form);
+    const req=require('node:stream').Readable.from([Buffer.from(await body.arrayBuffer())]);
+    req.method='POST';req.headers={'content-type':body.headers.get('content-type')};
+    const res={setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;}};
+    await handler('service')(req,res);
+    return res;
+  };
+  assert.equal((await multipart([name,'other.pdf'],bytes)).code,400);
+  assert.equal((await multipart([name],Buffer.alloc(0))).code,400);
+  assert.equal((await multipart([name],Buffer.alloc(2097153))).code,400);
+  assert.equal(rows.size,0);
+  const result=await multipart([name],bytes);
+  assert.equal(result.code,200);
+  assert.equal(result.data.email_sent,true);
+  const row=rows.get(result.data.request.id);
+  assert.equal(row.customer_phone,'0500000000');
+  assert.equal(row.price,300);assert.deepEqual(row.attachments,[name]);
+  assert.deepEqual(notices[0].attachments,[{filename:name,content:bytes.toString('base64')}]);
+  assert.equal((await send({...payload,attachments:[{name,data:bytes.toString('base64')}]})).data.replayed,true);
+  assert.equal(rows.size,1);assert.deepEqual(notices[0],notices[1]);
+});

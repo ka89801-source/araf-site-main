@@ -1252,7 +1252,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   }
 </style>
 <script src="service-prices.js"></script>
-<script src="intake-client.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -1677,7 +1678,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           </div>
           <div class="field">
             <label for="phone">رقم الجوال</label>
-            <input id="phone" inputmode="tel" placeholder="05xxxxxxxx" required type="text"/>
+            <input id="phone" autocomplete="tel" inputmode="tel" placeholder="05xxxxxxxx" required type="tel"/>
           </div>
           <div class="field full">
             <label for="details">وصف الطلب</label>
@@ -1785,7 +1786,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="support-field">
         <label for="supportPhone">رقم الجوال</label>
-        <input id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="text"/>
+        <input id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="tel"/>
       </div>
       <div class="support-field">
         <label for="supportProblem">وصف المشكلة</label>

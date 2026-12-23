@@ -1152,7 +1152,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   }
 </style>
 <script src="service-prices.js"></script>
-<script src="intake-client.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
 </head>
 <body>
  <!-- Google Tag Manager (noscript) -->
@@ -1455,7 +1456,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="support-field">
         <label for="supportPhone">رقم الجوال</label>
-        <input autocomplete="tel" id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="text"/>
+        <input autocomplete="tel" id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="tel"/>
       </div>
       <div class="support-field">
         <label for="supportProblem">اشرح بشكل مختصر نوع القضية التي ترغب بالتوكيل فيها</label>
@@ -1660,11 +1661,6 @@ document.body.style.overflow = 'hidden';
 
     if(!name || !phone){
       msg.textContent = 'فضلاً أدخل الاسم ورقم الجوال.';
-      return;
-    }
-
-    if(!/^05\d{8}$/.test(phone)){
-      msg.textContent = 'رقم الجوال غير صحيح.';
       return;
     }
 

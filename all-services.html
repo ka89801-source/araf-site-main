@@ -1772,7 +1772,8 @@ textarea{
 </style>
 
 <script src="service-prices.js"></script>
-<script src="intake-client.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
 </head>
 
 
@@ -3364,16 +3365,6 @@ document.getElementById(
 
       message.textContent =
         'يرجى تعبئة جميع الحقول الأساسية.';
-
-      return;
-
-    }
-
-
-    if(!/^05\d{8}$/.test(phone)){
-
-      message.textContent =
-        'رقم الجوال غير صحيح، يجب أن يبدأ بـ 05 ويتكون من 10 أرقام.';
 
       return;
 
