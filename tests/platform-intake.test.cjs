@@ -216,3 +216,19 @@ test('retired business form cannot create a new order from an old page', async (
   assert.doesNotMatch(home,/أعراف للأعمال|#business|businessDialog|business\.js|araf-business-band/);
   assert.match(home,/نخبة من المحامين والمستشارين <em>في خدمتك<\/em>/);
 });
+
+test('ordinary camera JPEG and PDF page destinations preserve their exact bytes',async()=>{
+  const camera=await sharp({create:{width:4032,height:3024,channels:3,background:'white'}}).jpeg().toBuffer();
+  const doc=await PDFDocument.create(),page=doc.addPage();
+  const view=doc.context.obj([page.ref,'XYZ',null,null,1]);
+  const files=[asFile('صورة.JPG',camera)];
+  doc.catalog.set(PDFName.of('OpenAction'),view);
+  files.push(asFile('صفحة.pdf',await doc.save()));
+  doc.catalog.set(PDFName.of('OpenAction'),doc.context.obj({S:'GoTo',D:view}));
+  files.push(asFile('عرض.pdf',await doc.save()));
+  assert.deepEqual((await validateFiles(files)).map(f=>f.data),files.map(f=>f.data));
+  doc.catalog.set(PDFName.of('OpenAction'),doc.context.obj({S:'GoTo',D:view,Next:{S:'Launch'}}));
+  await assert.rejects(validateFiles([asFile('unsafe.pdf',await doc.save())]),/active/);
+  await assert.rejects(validateFiles([asFile('truncated.jpg',camera.subarray(0,-8))]));
+  await assert.rejects(validateFiles([asFile('fake.png',camera)]),/imageType/);
+});

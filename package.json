@@ -5,6 +5,7 @@
   "description": "أعراف Legal OS — المنصة القانونية الذكية",
   "dependencies": {
     "@supabase/supabase-js": "^2.39.7",
+    "@vercel/functions": "2.2.13",
     "cheerio": "^1.0.0",
     "formidable": "^3.5.1",
     "node-fetch": "^3.3.0",

@@ -159,3 +159,42 @@ test('without files a mail outage does not lose the confirmed order',async t=>{
   const result=await send();assert.equal(result.code,200);assert.equal(result.data.email_sent,false);
   assert.ok(rows.has(result.data.request.id));
 });
+
+test('Vercel confirms a saved order before waiting for notification; never detaches the only copy of a file',async t=>{
+  const {send,order,notices,rows}=setup(t);
+  const vercel=process.env.VERCEL;
+  process.env.VERCEL='1';
+  t.after(()=>{if(vercel===undefined)delete process.env.VERCEL;else process.env.VERCEL=vercel;});
+  const origin=global.fetch;
+  const release=Promise.withResolvers();
+  t.after(()=>release.resolve());
+  t.mock.method(global,'fetch',async(url,options)=>{
+    if(url==='https://api.resend.com/emails')await release.promise;
+    return origin(url,options);
+  });
+  const timeout=AbortSignal.timeout(2000);
+  const result=await Promise.race([send(),new Promise((_,reject)=>timeout.addEventListener('abort',()=>reject(Error('waited for email'))))]);
+  assert.equal(result.code,200);
+  assert.ok(rows.has(result.data.request.id));
+  assert.equal(result.data.email_sent,undefined);
+  assert.equal(notices.length,0);
+  release.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(notices.length,1);
+  const pdf=await require('pdf-lib').PDFDocument.create();pdf.addPage();
+  const data=Buffer.from(await pdf.save()).toString('base64');
+  const withFile=await send({...order,submission_id:randomUUID(),attachments:[{name:'example.pdf',data}]});
+  assert.equal(withFile.data.email_sent,true);
+  assert.equal(notices[1].attachments[0].content,data);
+});
+
+test('specific attachment error identifies only the failed file and prevents partial submission',async t=>{
+  const {send,order,notices,rows}=setup(t);
+  const pdf=await require('pdf-lib').PDFDocument.create();pdf.addPage();
+  const first={name:'ok.pdf',data:Buffer.from(await pdf.save()).toString('base64')};
+  const denied=await send({...order,attachments:[first,{name:'sensitive.pdf',data:'YQ=='}]});
+  assert.equal(denied.code,422);
+  assert.match(denied.data.error,/المرفق رقم 2/);
+  assert.doesNotMatch(denied.data.error,/sensitive/);
+  assert.equal(rows.size,0);assert.equal(notices.length,0);
+});

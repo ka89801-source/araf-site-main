@@ -32,14 +32,31 @@ window.AarafIntake=(()=>{
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return btoa(binary);
   }
+  function readFile(file,index){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onerror=reader.onabort=()=>reject(Error('تعذّرت قراءة المرفق رقم '+(index+1)+'. احفظه على جهازك ثم أعد اختياره.'));
+      reader.onload=()=>resolve({name:file.name,data:reader.result.slice(reader.result.indexOf(',')+1)});
+      reader.readAsDataURL(file);
+    });
+  }
   async function submit(endpoint,fields,selection,button,{reuseReceipt=false}={}){
     const files=Array.from(selection||[]);
-    if(files.length>3 || files.some(f=>!f.size || !/\.(?:pdf|docx|png|jpe?g)$/i.test(f.name)) ||
-       files.reduce((n,f)=>n+f.size,0)>2*1024*1024)throw Error('يُقبل حتى ثلاثة ملفات PDF أو DOCX أو JPG أو PNG، بإجمالي ٢ ميغابايت.');
+    if(files.length>3)throw Error('يمكنك إرفاق ثلاثة ملفات كحد أقصى.');
+    for(const [index,file] of files.entries()){
+      const label='المرفق رقم '+(index+1)+' — ';
+      if(!file.size)throw Error(label+'الملف فارغ، اختر نسخة أخرى.');
+      if(!/\.(?:pdf|docx|png|jpe?g)$/i.test(file.name)){
+        const hint=/\.(?:heic|heif|webp)$/i.test(file.name)
+          ? 'صدّر الصورة بصيغة JPG أو PNG ثم أعد اختيارها.'
+          : 'اختر ملف PDF أو DOCX أو صورة JPG أو PNG.';
+        throw Error(label+hint);
+      }
+    }
+    if(files.reduce((n,f)=>n+f.size,0)>2*1024*1024)throw Error('يتجاوز مجموع المرفقات ٢ ميغابايت. اختر نسخة أصغر أو قلّل عدد الملفات.');
     const payload={...fields};
     if(files.length)button.textContent='جارٍ تجهيز المرفقات…';
-    if(endpoint==='/api/create-service-request')payload.attachments=await Promise.all(files.map(async f=>
-      ({name:f.name,data:encode(new Uint8Array(await f.arrayBuffer()))})));
+    if(endpoint==='/api/create-service-request')payload.attachments=await Promise.all(files.map(readFile));
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([endpoint,payload])));
     const key='aaraf.pending.'+encode(new Uint8Array(digest));
     const token=read(key)||crypto.randomUUID();
