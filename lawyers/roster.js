@@ -8,6 +8,7 @@ const lawyers = [
   { name: 'إشراق عبده', role: 'محامية', photo: 'ishraq-abduh.webp' },
   { name: 'عبد الرحمن آل عزيز', role: 'مستشار عمالي', photo: 'abdulrahman-alaziz.webp' },
   { name: 'بدر الشهري', role: 'محامي', photo: 'badr-alshahri.webp' },
+  { name: 'نادية الغامدي', role: 'المحامية', photo: 'nadia-alghamdi.webp' },
 ];
 
 const previewHost = 'araf-site-main-git-dev-aaraf-ai-v1-ka89801-sources-projects.vercel.app';
