@@ -128,17 +128,41 @@ test('civil compensation: unavailable connector preserves normal official analys
   assert.equal(value.kind,'answer');
 });
 
-test('absent key, lookalike host and production never activate MCP',async t=>{
+test('production without a valid connector uses official search only',async t=>{
   const {run,calls,secret}=setup(t);
+  process.env.VERCEL_ENV='production';
   delete process.env.MANTUQ_MCP_URL;
   await run();
   process.env.MANTUQ_MCP_URL=secret.replace('.net/','.net.invalid/');
   await run();
-  process.env.MANTUQ_MCP_URL=secret;
+  assert.equal(calls.length,4);
+  assert.ok(calls.every(c=>!c.tools || c.tools[0].type==='web_search'));
+});
+
+test('production connects only after intake, without credentials in responses, diagnostics or logs',async t=>{
+  const config={headers:{'x-aaraf-check':'research'},plan:{decision:{action:'conversation',reply:'أهلًا بك'}}};
+  const {run,calls,secret}=setup(t,config);
   process.env.VERCEL_ENV='production';
-  await run();
-  assert.equal(calls.length,6);
-  assert.ok(calls.every(c=>!JSON.stringify(c).includes(secret)));
+  const endpoint=new URL(secret);
+  endpoint.hostname='judgments.tdev.sa';
+  endpoint.pathname='/mcp'+endpoint.pathname;
+  process.env.MANTUQ_MCP_URL=endpoint.href;
+  assert.equal((await run('كيف حالك؟')).value.kind,'conversation');
+  config.plan={decision:{action:'ask',open_facts:[{key:'contract',question:'كيف انتهى العقد؟',impact:'critical',state:'missing'}]}};
+  assert.equal((await run('ما مستحقاتي؟')).value.kind,'clarification');
+  assert.equal(calls.length,2);
+  config.plan=plan;
+  const res=await run();
+  assert.equal(res.value.kind,'answer');
+  assert.equal(res.value.citations[0].source,'منطوق');
+  assert.equal(res.headers['X-Aaraf-Research'],undefined);
+  assert.equal(calls.length,5);
+  assert.ok(calls.slice(0,3).every(c=>!c.tools));
+  assert.deepEqual(calls.map(c=>JSON.stringify(c).includes(endpoint.href)),[false,false,false,true,false]);
+  assert.equal(calls[3].tools[0].type,'mcp');
+  assert.equal(calls[3].max_tool_calls,2);
+  assert.ok(!calls[3].tools[0].allowed_tools.includes('get_judgment'));
+  assert.equal(calls[3].store,false);
 });
 
 test('MCP wrappers are parsed conservatively and raw tools cannot supply instructions or fake evidence',()=>{
@@ -328,6 +352,7 @@ test('quota response falls back without retriggering MCP on next question',async
 
 test('rolling worker budget reserves concurrent calls and full judgments, expires after 24 hours (no network)',async t=>{
   setup(t);
+  process.env.VERCEL_ENV='production';
   const path=require.resolve('../api/_mantuq');
   const original=require.cache[path];
   delete require.cache[path];

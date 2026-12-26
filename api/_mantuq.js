@@ -13,7 +13,7 @@ let blockedUntil = 0;
 
 // Keep the reason actionable without returning any part of the credential.
 function configuration() {
-  if (process.env.VERCEL_ENV === 'production') return 'disabled';
+  // The server secret is scoped independently to each deployment environment.
   const raw = process.env.MANTUQ_MCP_URL?.trim();
   if (!raw) return 'absent';
   if (raw.length > 4096 || /\s/.test(raw)) return 'invalid-format';
@@ -72,6 +72,7 @@ function empty(state) { return {state,records:[]}; }
 async function run({url,scope,topics,targets=[],model,signal,domains,invoke,metrics,article,direct}) {
   const now = Date.now();
   const used = totals(now);
+  if (signal.aborted) return empty('skipped');
   if (now < blockedUntil || used.calls >= MAX_CALLS) return empty('quota');
   const cases = scope === 'judgments' || scope === 'both';
   const breadth = Math.max(topics.length,targets.length);
@@ -99,8 +100,11 @@ async function run({url,scope,topics,targets=[],model,signal,domains,invoke,metr
     const listing = own.find(x=>x.type==='mcp_list_tools');
     const calls = own.filter(x=>x.type==='mcp_call');
     metrics.mantuq.observed = calls.length;
-    reservation.calls = Math.max(1,calls.length);
-    reservation.full = calls.filter(x=>x.name==='get_judgment').length;
+    // Keep the full reservation if streaming ended without a complete accounting.
+    if (data.status === 'completed' && calls.length) {
+      reservation.calls = calls.length;
+      reservation.full = calls.filter(x=>x.name==='get_judgment').length;
+    }
     const failed = x=>x.error != null || (x.status && x.status!=='completed');
     const limited = own.some(x=>/rate[ _-]?limit|quota|تجاوزت الحد|نفدت حصتك|too many requests|(?:status|http|code)[^0-9]{0,6}429\b/i
       .test(JSON.stringify(x.error || x.output || '')) || /\b429\b/.test(JSON.stringify(x.error || '')));
