@@ -249,3 +249,30 @@ test('mobile form with Arabic PDF name reaches storage and email unchanged via b
   assert.equal((await send({...payload,attachments:[{name,data:bytes.toString('base64')}]})).data.replayed,true);
   assert.equal(rows.size,1);assert.deepEqual(notices[0],notices[1]);
 });
+
+test('unsafe or long client filenames are safe, distinct and stable across mail retries',async t=>{
+  const {send,order,rows,notices,keys}=setup(t,'uncertain');
+  const pdf=await require('pdf-lib').PDFDocument.create();
+  pdf.addPage();
+  const data=Buffer.from(await pdf.save()).toString('base64');
+  const prefix='../\\\u2067فاتورة 💼 <عميل> "نسخة"\r\n'+ 'عقد'.repeat(80);
+  const request={...order,attachments:[prefix+'1.PDF\u2069',prefix+'2.PDF','📄#%']
+    .map(name=>({name,data}))};
+  assert.equal((await send(request)).code,503);
+  const result=await send(request);
+  assert.equal(result.code,200);
+  assert.equal(result.data.replayed,true);
+  assert.equal(rows.size,1);
+  assert.equal(keys[0],keys[1]);
+  const names=rows.get(result.data.request.id).attachments;
+  assert.equal(new Set(names).size,3);
+  assert.match(names[0],/^فاتورة عميل نسخة/);
+  assert.match(names[1],/ \(2\)\.PDF$/);
+  assert.equal(names[2],'attachment-3.pdf');
+  for(const name of names){
+    assert.ok(Buffer.byteLength(name)<255);
+    assert.match(name,/^[\p{L}\p{N} ()-]+\.pdf$/iu);
+  }
+  assert.deepEqual(notices[0].attachments,names.map(filename=>({filename,content:data})));
+  assert.deepEqual(notices[0],notices[1]);
+});

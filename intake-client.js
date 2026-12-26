@@ -40,10 +40,19 @@ window.AarafIntake=(()=>{
     fetch('/api/create-service-request?capabilities=1',{cache:'no-store'}).catch(()=>{});
   });
   async function fileDigest(file,index){
+    let bytes,digest;
     try{
-      const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-      return {name:file.name,digest:encode(new Uint8Array(digest))};
+      bytes=new Uint8Array(await file.arrayBuffer());
+      digest=await crypto.subtle.digest('SHA-256',bytes);
     }catch{throw Error('تعذّرت قراءة المرفق رقم '+(index+1)+'. احفظه على جهازك ثم أعد اختياره.');}
+    const name=window.AarafFields.attachmentName(file.name,bytes,index);
+    if(!name){
+      const hint=/\.(?:heic|heif|webp)$/i.test(file.name)
+        ? 'صدّر الصورة بصيغة JPG أو PNG ثم أعد اختيارها.'
+        : 'اختر ملف PDF أو DOCX أو صورة JPG أو PNG.';
+      throw Error('المرفق رقم '+(index+1)+' — '+hint);
+    }
+    return {name,digest:encode(new Uint8Array(digest))};
   }
   async function submit(endpoint,fields,selection,button,{reuseReceipt=false}={}){
     // Reject incomplete fields locally before even reading a large document.
@@ -53,12 +62,6 @@ window.AarafIntake=(()=>{
     for(const [index,file] of files.entries()){
       const label='المرفق رقم '+(index+1)+' — ';
       if(!file.size)throw Error(label+'الملف فارغ، اختر نسخة أخرى.');
-      if(!/\.(?:pdf|docx|png|jpe?g)$/i.test(file.name)){
-        const hint=/\.(?:heic|heif|webp)$/i.test(file.name)
-          ? 'صدّر الصورة بصيغة JPG أو PNG ثم أعد اختيارها.'
-          : 'اختر ملف PDF أو DOCX أو صورة JPG أو PNG.';
-        throw Error(label+hint);
-      }
     }
     if(files.reduce((n,f)=>n+f.size,0)>2*1024*1024)throw Error('يتجاوز مجموع المرفقات ٢ ميغابايت. اختر نسخة أصغر أو قلّل عدد الملفات.');
     if(files.length)button.textContent='جارٍ تجهيز المرفقات…';
@@ -78,7 +81,7 @@ window.AarafIntake=(()=>{
       const order={...payload,submission_id:token};
       if(files.length){
         delete order.attachments;
-        order.file_names=files.map(f=>f.name);
+        order.file_names=payload.attachments.map(f=>f.name);
         const form=new FormData();
         form.append('order',JSON.stringify(order));
         files.forEach(file=>form.append('file',file,'upload'));

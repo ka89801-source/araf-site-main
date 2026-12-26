@@ -138,13 +138,18 @@ test('homepage legal problem journeys reach the operational table once after a l
         if (url.hostname !== 'test.local') return route.abort();
         if (url.search==='?capabilities=1') return route.fulfill({json:{attachments:true}});
         if (url.pathname === '/api/create-service-request') {
-          const result = await send('service', route.request().postDataJSON());
+          const req=route.request();
+          const body=req.headers()['content-type'].startsWith('multipart/')
+            ? await require('../lib/intake-upload.cjs').readUpload({headers:req.headers(),body:req.postDataBuffer()})
+            : req.postDataJSON();
+          const result = await send('service',body);
           if (++attempts === 1) return route.abort();
           return route.fulfill({status:result.code, json:result.data});
         }
         return route.fulfill({path:path.join(__dirname,'..',url.pathname)});
       });
       await page.goto('https://test.local/home.html');
+      assert.equal(await page.locator('#paths .wl-section-eyebrow').evaluate(e=>getComputedStyle(e).letterSpacing),'normal');
       const start = page.getByRole('button', {name:'لدي مشكلة قانونية'});
       const form = page.locator('#homeOrderModal');
       const description = page.locator('#homeDetails');
@@ -174,6 +179,11 @@ test('homepage legal problem journeys reach the operational table once after a l
       await submit.click();
       assert.equal(attempts, 0);
       await description.fill(details);
+      const attached=width===360;
+      if(attached)await page.locator('#homeAttachments').setInputFiles({
+        name:'\u2067فاتورة #📄 '+ 'ع'.repeat(170)+'.pdf\u2069',mimeType:'application/pdf',
+        buffer:Buffer.from(samples[0].data,'base64')
+      });
       await submit.click();
       await page.waitForFunction(() => !document.querySelector('.home-order-submit').disabled);
       assert.equal(await form.isVisible(), true);
@@ -182,8 +192,9 @@ test('homepage legal problem journeys reach the operational table once after a l
       await page.locator('#homeOrderSuccess.show').waitFor();
       assert.equal(attempts, 2);
       assert.equal(await description.inputValue(), '');
-      const rows = await db.query('select price,source,payment_status from service_requests where details=$1', [details]);
-      assert.deepEqual(rows.rows, [{price:null,source:'legal_problem',payment_status:'pending_quote'}]);
+      const rows = await db.query('select price,source,payment_status,attachments from service_requests where details=$1', [details]);
+      assert.deepEqual(rows.rows, [{price:null,source:'legal_problem',payment_status:'pending_quote',
+        attachments:attached?['فاتورة '+'ع'.repeat(49)+'.pdf']:[]}]);
       const events = await page.evaluate(() => window.dataLayer.filter(d => d.service_id === 'legal_problem'));
       for (const name of ['legal_problem_view','legal_problem_interaction','service_request_submitted']) {
         assert.equal(events.filter(e => e.event === name).length, 1);
@@ -193,7 +204,7 @@ test('homepage legal problem journeys reach the operational table once after a l
       for (const event of events) {
         assert.deepEqual(Object.keys(event).filter(k => !['event','service_id','service_name','service_value','currency','event_id'].includes(k)), []);
         assert.equal(event.service_value, null);
-        assert.doesNotMatch(JSON.stringify(event), /0501234567|اسم تجريبي|اختبار وصف/);
+        assert.doesNotMatch(JSON.stringify(event), /0501234567|اسم تجريبي|اختبار وصف|فاتورة/);
       }
       await page.locator('#homeOrderSuccess button').click();
       await page.locator('.wl-price-btn').first().evaluate(b => b.click());
@@ -231,4 +242,15 @@ test('ordinary camera JPEG and PDF page destinations preserve their exact bytes'
   await assert.rejects(validateFiles([asFile('unsafe.pdf',await doc.save())]),/active/);
   await assert.rejects(validateFiles([asFile('truncated.jpg',camera.subarray(0,-8))]));
   await assert.rejects(validateFiles([asFile('fake.png',camera)]),/imageType/);
+});
+
+test('supported documents with unusual or missing extensions still undergo full content checks',async()=>{
+  const input=samples.map((f,i)=>({...f,name:['\u2066ملف.PD\u200fF\u2069','وثيقة 📑','***.png'][i]}));
+  const result=await validateFiles(input);
+  assert.deepEqual(result.map(f=>f.name),['ملف.PDF','وثيقة.docx','attachment-3.png']);
+  assert.deepEqual(result.map(f=>f.data),samples.map(f=>f.data));
+  for(const file of [asFile('ملف','not-a-document'),asFile('🌟','%PDF-broken'),asFile('📎','PK\x03\x04broken'),
+      {...samples[0],name:'تمويه.png'},{...samples[1],name:'تمويه.pdf'}]){
+    await assert.rejects(validateFiles([file]));
+  }
 });
