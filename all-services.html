@@ -1367,6 +1367,16 @@ textarea{
   font-size:12.5px;
 }
 
+.order-modal.is-custom .selected-service{
+  flex-wrap:wrap;
+  row-gap:4px;
+}
+
+.order-modal.is-custom .selected-service-price{
+  max-width:100%;
+}
+
+.order-modal.is-custom #priceLabel,
 .order-total strong{
   color:var(--nv);
 
@@ -3094,7 +3104,7 @@ function openOrder(options){
   document.getElementById(
     'selectedPrice'
   ).textContent =
-    priceText;
+    selectedIsCustom ? 'السعر يحدد بعد المراجعة' : priceText;
 
 
   document.getElementById(
@@ -3111,9 +3121,9 @@ function openOrder(options){
       : 'المبلغ المستحق:';
 
 
-  document.getElementById(
-    'orderModal'
-  ).classList.add('show');
+  const modal = document.getElementById('orderModal');
+  modal.classList.toggle('is-custom', selectedIsCustom);
+  modal.classList.add('show');
 
 
   document.body.style.overflow =

@@ -231,3 +231,59 @@ test('WhatsApp follows page and dialog state, browse opens both service groups',
     await page.close();
   }
 });
+
+test('home support opens from the menu and card, retries through support only, and custom quotes stay separate',options,async t=>{
+  const browser=await openBrowser(t);
+  for(const width of [320,390,1366]){
+    const {page,errors}=await fixture(browser,width,'reduce');
+    const calls=[];
+    await page.route('**/api/support',route=>{
+      calls.push(route.request().postDataJSON());
+      if(calls.length===1)return route.fulfill({status:503,json:{error:'حاول مرة أخرى'}});
+      return route.fulfill({json:{success:true,request:{id:'test'}}});
+    });
+    const press=async selector=>width<600?page.tap(selector):page.click(selector);
+    await page.goto('https://'+host+'/home.html');
+    await press('#wlMenuBtn');
+    await press('#wlPagesDropdown [data-open-support]');
+    assert.equal(await page.getAttribute('#wlMenuBtn','aria-expanded'),'false');
+    assert.equal(await page.isVisible('#supportModal'),true);
+    assert.equal(await page.isVisible('#arafWhatsapp'),false);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#supportModal',{state:'hidden'});
+    await press('#support .support-btn');
+    await page.fill('#supportName','اختبار');
+    await page.fill('#supportPhone','+966500000000');
+    await page.fill('#supportProblem','اختبار محلي');
+    await press('#supportSubmit');
+    await page.locator('#supportMsg.error').waitFor();
+    assert.equal(await page.inputValue('#supportProblem'),'اختبار محلي');
+    await press('#supportSubmit');
+    await page.locator('#supportMsg').filter({hasText:'بنجاح'}).waitFor();
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[0],calls[1]);
+    assert.equal(calls[0].phone,'0500000000');
+    assert.equal(calls[0].problem,'اختبار محلي');
+    await press('#supportModal button.home-order-close');
+    assert.equal(await page.isVisible('#arafWhatsapp'),true);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto('https://'+host+'/all-services.html');
+    for(const selector of ['.custom-link.primary','.custom-link.secondary']){
+      await press(selector);
+      assert.equal(await page.innerText('#selectedPrice'),'السعر يحدد بعد المراجعة');
+      assert.equal(await page.innerText('#footerPrice'),'يحدد بعد المراجعة');
+      const styles=await page.locator('.order-total > *').evaluateAll(nodes=>nodes.map(n=>{
+        const s=getComputedStyle(n);
+        return [s.fontSize,s.fontWeight,s.fontFamily,s.color];
+      }));
+      assert.deepEqual(styles[0],styles[1]);
+      assert.ok(await page.locator('.selected-service').evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await press('#orderModal [onclick="closeOrder()"]');
+    }
+    await press('.service-card .request-btn');
+    assert.equal(await page.innerText('#priceLabel'),'المبلغ المستحق:');
+    assert.match(await page.innerText('#selectedPrice'),/ر\.س/);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});

@@ -290,7 +290,15 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 /* روابط القائمة */
 
-.wl-pages-dropdown a{
+.wl-pages-dropdown button{
+  width:100%;
+  background:transparent;
+  border:0;
+  line-height:inherit;
+  cursor:pointer;
+}
+
+.wl-pages-dropdown :is(a,button){
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -313,12 +321,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     color .2s ease;
 }
 
-.wl-pages-dropdown a:hover{
+.wl-pages-dropdown :is(a,button):hover{
   background:rgba(201,169,110,.09);
   color:var(--nvd);
 }
 
-.wl-pages-dropdown a svg{
+.wl-pages-dropdown :is(a,button) svg{
   width:15px;
   height:15px;
 
@@ -1374,6 +1382,43 @@ appearance:none;
     }
 
     .wl-ai-btn{flex-shrink:0}
+
+    .support-section{padding-bottom:clamp(56px,7vw,88px)}
+    .support-strip{
+      background:radial-gradient(500px 260px at 90% -10%,rgba(201,169,110,.16),transparent 60%),
+                 linear-gradient(160deg,var(--nvd),var(--nv));
+      border-radius:24px;
+      padding:38px 42px;
+      color:#fff;
+      display:flex;
+      align-items:center;
+      gap:28px;
+    }
+    .support-icon{
+      width:66px;height:66px;flex-shrink:0;
+      border-radius:20px;
+      border:1px solid rgba(217,191,142,.35);
+      background:rgba(217,191,142,.08);
+      display:grid;place-items:center;
+    }
+    .support-icon svg{width:30px;height:30px;color:var(--gdl);stroke-width:1.5}
+    .support-content{flex:1}
+    .support-title{font:800 20px/1.75 'Cairo',sans-serif;margin-bottom:5px}
+    .support-desc{font-size:14px;font-weight:300;color:rgba(255,255,255,.75);line-height:1.9}
+    .support-btn.wl-btn{flex-shrink:0;padding:15px 30px;font-size:14.5px}
+    @media(max-width:800px){
+      .support-strip{flex-direction:column;text-align:center;padding:32px 24px;gap:18px}
+      .support-btn{width:100%}
+    }
+    #supportModal{margin:auto;width:calc(100% - 24px);border:0;overscroll-behavior:contain}
+    #supportModal::backdrop{background:rgba(10,30,40,.55)}
+    body:has(#supportModal[open]){overflow:hidden}
+    #supportModal[open] ~ .araf-whatsapp{display:none}
+    #supportForm fieldset{min-width:0;border:0}
+    #supportForm .home-order-submit{width:100%;margin-top:16px}
+    #supportMsg{font-weight:600;color:#166534}
+    #supportMsg.error{color:#B91C1C;margin-top:12px}
+    @media(prefers-reduced-motion:reduce){#supportModal{animation:none}}
 
     /* ====================================================
        11) CTA الختامي
@@ -2666,6 +2711,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </a>
 
 
+      <button type="button" data-open-support aria-haspopup="dialog" aria-controls="supportModal">
+        <span>التواصل مع الدعم الفني</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>
+          <path d="M8 9h8M8 13h5"/>
+        </svg>
+      </button>
+
       <div class="wl-menu-divider"></div>
 
 
@@ -3191,6 +3244,26 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </section>
 
+<section class="support-section" id="support">
+  <div class="wl-container">
+    <div class="support-strip wl-reveal">
+      <div class="support-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>
+          <path d="M8 9h8M8 13h5"/>
+        </svg>
+      </div>
+      <div class="support-content">
+        <h2 class="support-title">هل واجهتك مشكلة أثناء الطلب؟</h2>
+        <div class="support-desc">إذا واجهت صعوبة في اختيار الخدمة أو إتمام الطلب، أرسل المشكلة لفريق الدعم الفني.</div>
+      </div>
+      <button class="support-btn wl-btn wl-btn-gold" data-open-support aria-haspopup="dialog" aria-controls="supportModal" type="button">
+        <span>تواصل مع الدعم الفني</span>
+      </button>
+    </div>
+  </div>
+</section>
+
   <!-- ================= طلب خدمة من الصفحة الرئيسية ================= -->
 
 <div class="home-order-modal" id="homeOrderModal" role="dialog" aria-modal="true" aria-labelledby="homeOrderTitle">
@@ -3394,6 +3467,34 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 
 </div>
+
+<dialog id="supportModal" class="home-order-card" aria-labelledby="supportTitle">
+  <div class="home-order-head">
+    <h2 class="home-order-title" id="supportTitle">تواصل مع الدعم الفني</h2>
+    <button class="home-order-close" type="button" aria-label="إغلاق النافذة">×</button>
+  </div>
+  <form class="home-order-body" id="supportForm">
+    <fieldset>
+      <div class="home-order-grid">
+        <div class="home-order-field">
+          <label for="supportName">الاسم</label>
+          <input id="supportName" name="name" autocomplete="name" maxlength="120" required placeholder="اكتب اسمك" data-clarity-mask>
+        </div>
+        <div class="home-order-field">
+          <label for="supportPhone">رقم الجوال</label>
+          <input id="supportPhone" name="phone" type="tel" dir="ltr" autocomplete="tel" maxlength="64" required placeholder="05xxxxxxxx" data-clarity-mask>
+        </div>
+        <div class="home-order-field full">
+          <label for="supportProblem">وصف المشكلة</label>
+          <textarea id="supportProblem" name="problem" maxlength="2000" required placeholder="اشرح المشكلة التي واجهتك بوضوح" data-clarity-mask></textarea>
+        </div>
+      </div>
+      <button class="home-order-submit" type="submit" id="supportSubmit">إرسال المشكلة</button>
+    </fieldset>
+    <p id="supportMsg" role="status"></p>
+  </form>
+</dialog>
+
   <!-- ================= الفوتر ================= -->
   <footer class="wl-footer">
     <div class="wl-container">
@@ -4013,6 +4114,61 @@ document.addEventListener('DOMContentLoaded', function(){
   arafSupabase = window.supabase?.createClient(ARAF_SUPABASE_URL, ARAF_SUPABASE_KEY);
   loadComments().catch(() => console.warn('aaraf.comments.unavailable'));
 });
+
+  /* الدعم الفني من البطاقة والقائمة */
+  const supportDialog = document.getElementById('supportModal');
+  const supportForm = document.getElementById('supportForm');
+  const supportFields = supportForm.querySelector('fieldset');
+  const supportSubmit = document.getElementById('supportSubmit');
+  const supportMsg = document.getElementById('supportMsg');
+  const supportClose = supportDialog.querySelector('.home-order-close');
+
+  document.querySelectorAll('[data-open-support]').forEach(trigger => {
+    trigger.addEventListener('click', event => {
+      if (trigger.closest('#wlPagesDropdown')) {
+        togglePagesMenu(event);
+        document.getElementById('wlMenuBtn').focus({preventScroll:true});
+      }
+      supportDialog.showModal();
+    });
+  });
+  supportClose.addEventListener('click', () => supportDialog.close());
+  supportDialog.addEventListener('click', event => {
+    if (event.target === supportDialog) supportDialog.close();
+  });
+  supportDialog.addEventListener('close', () => {
+    if (supportFields.hidden) {
+      supportFields.hidden = false;
+      supportMsg.textContent = '';
+    }
+  });
+
+  supportForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (supportFields.disabled || supportFields.hidden) return;
+    const fields = Object.fromEntries(new FormData(supportForm));
+    supportFields.disabled = true;
+    supportSubmit.textContent = 'جارٍ الإرسال…';
+    supportMsg.textContent = '';
+    supportMsg.classList.remove('error');
+    try {
+      const response = await AarafIntake.submit('/api/support', fields, [], supportSubmit);
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || 'تعذر إرسال المشكلة. حاول مرة أخرى.');
+      }
+      supportForm.reset();
+      supportFields.hidden = true;
+      supportMsg.textContent = 'تم إرسال المشكلة بنجاح، وسيراجعها فريق الدعم الفني.';
+      if (supportDialog.open) supportClose.focus();
+    } catch (error) {
+      supportMsg.classList.add('error');
+      supportMsg.textContent = error.message;
+    } finally {
+      supportFields.disabled = false;
+      supportSubmit.textContent = 'إرسال المشكلة';
+    }
+  });
 
   /* ================= قائمة صفحات الموقع ================= */
 
