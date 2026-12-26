@@ -1,514 +1,633 @@
-function $(id){
-  return document.getElementById(id);
-}
+'use strict';
 
-function safeText(value){
-  return String(value || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function safeUrl(url){
+const byId = id => document.getElementById(id);
+const log = byId('log'), scroll = byId('scroll'), entry = byId('entry');
+const modelTags = new Set(['div','p','br','strong','b','em','ul','ol','li','h2','h3','span']);
+const activities = {
+  understand: 'أراجع وصفك وما ورد في المحادثة…',
+  search: 'أراجع النصوص والمراجع ذات الصلة…',
+  analyze: 'أُعدّ التحليل القانوني لمسألتك…',
+  verify: 'أراجع الإحالات الواردة في الإجابة…'
+};
+let narrative = '', turns = [], pending = null, previousAnswer = '';
+const sessionId = globalThis.crypto?.randomUUID?.();
+let activeRequest = null, follow = true, draft = null, documentText = '', reading = 0;
+let fileVersion = 0, returnFocus = false, editing = null;
+const recentChat = [];
+const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+function safeUrl(value) {
   try {
-    var u = new URL(String(url || ''));
-
-    if(u.protocol === 'http:' || u.protocol === 'https:'){
-      return u.href;
-    }
-
-    return '#';
-  } catch(e) {
-    return '#';
-  }
+    const url = new URL(value);
+    if (['https:', 'http:'].includes(url.protocol)) return url.href;
+  } catch { /* A source may have a title only. */ }
+  return '';
 }
 
-var V = 'home';
-var RES = null;
-var ERR = null;
-var STEP = 0;
-var LQ = '';
-var TQ = '';
+function externalLink(url) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
 
-var TP = [
-  'حقوق العامل عند الفصل التعسفي',
-  'نظام العمل السعودي الجديد',
-  'إجراءات رفع دعوى عمالية',
-  'تعويضات إصابات العمل',
-  'عقود العمل المحددة المدة',
-  'حقوق المرأة العاملة',
-  'نظام التأمينات الاجتماعية',
-  'الفرق بين الاستقالة وإنهاء العقد'
+// Build a new document fragment from inert markup. Only text, supported
+// formatting, and validated source links cross into the live document.
+function formatNode(node) {
+  if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
+  const tag = node.localName;
+  const fragment = document.createDocumentFragment();
+  if (!tag || ['script', 'style', 'template', 'svg', 'math', 'noscript'].includes(tag)) return fragment;
+  let result = fragment;
+  if (tag === 'a') {
+    const href = safeUrl(node.getAttribute('href'));
+    if (href) result = externalLink(href);
+  } else if (modelTags.has(tag)) {
+    result = document.createElement(tag);
+  }
+  for (const child of node.childNodes) result.append(formatNode(child));
+  return result;
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+async function readResult(response, request) {
+  if (!response.headers.get('content-type')?.includes('application/x-ndjson')) {
+    const data = await response.json().catch(() => null);
+    if (data?.error) throw new Error(data.error + (data.requestId ? ' · مرجع ' + data.requestId : ''));
+    if (!response.ok || !data) throw new Error('تعذّر الوصول إلى الخدمة (HTTP ' + response.status + ').');
+    return data;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const {value,done} = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value,{stream:true});
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      if (done && buffer.trim()) lines.push(buffer);
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const item = JSON.parse(line);
+        if (item.event === 'result') return item;
+        if (item.event === 'error') throw new Error(item.error + ' · مرجع ' + item.requestId);
+        if (request === activeRequest && item.event === 'stage' && activities[item.stage])
+          showActivity(item.stage);
+      }
+      if (done) throw new Error('انقطع الاتصال قبل اكتمال الإجابة. يمكنك إعادة إرسال نفس الطلب.');
+    }
+  } finally { reader.releaseLock(); }
+}
+
+
+function keepInView(node) {
+  if (!follow) { byId('latest').hidden = false; return; }
+  requestAnimationFrame(() => {
+    if (!follow) return;
+    if (node && node.offsetHeight > scroll.clientHeight * .66) {
+      scroll.scrollTop += node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12;
+      updateFollow();
+    } else scroll.scrollTop = scroll.scrollHeight;
+  });
+}
+
+function updateFollow() {
+  byId('top').classList.toggle('scrolled', scroll.scrollTop > 4);
+  follow = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 70;
+  byId('latest').hidden = follow;
+}
+scroll.addEventListener('scroll',updateFollow,{passive:true});
+byId('latest').onclick = () => { follow = true; keepInView(); };
+
+function message(text, role = 'assistant', style = '') {
+  const me = role === 'user';
+  const side = me ? 'me' : 'ai';
+  const previous = log.lastElementChild;
+  const grouped = previous?.classList.contains(side);
+  if (grouped) previous.classList.remove('last');
+  const row = element('div', '', 'message row enter last ' + role + ' ' + side + (grouped ? ' ' : ' first ') + style);
+  row.append(element('span', me ? 'أنت' : 'مساعد أعراف','sr'));
+  if (!me) {
+    const avatar = element('span','','av');
+    const mark = element('img');
+    mark.src = 'free-assistant-mark.png'; mark.alt = '';
+    avatar.append(mark); row.append(avatar);
+  }
+  const bubble = element(me ? 'button' : 'div','','bubble' + (me ? '' : ' morph'));
+  const value = element('span','','value');
+  value.textContent = text;
+  bubble.append(value); row.append(bubble);
+  log.append(row);
+  return row;
+}
+
+function button(text, action) {
+  const node = element('button', text);
+  node.type = 'button';
+  node.onclick = action;
+  return node;
+}
+
+function setComposer(visible) {
+  byId('composer').hidden = !visible;
+  byId('actions').hidden = !visible || !pending?.choices?.length || !!editing;
+  byId('send').disabled = !entry.value.trim();
+  byId('attach').hidden = !narrative;
+  entry.maxLength = !narrative ? 8000 : 6000;
+  entry.placeholder = pending ? 'أجب بما تعرفه، أو اكتب «لا أعرف»…' :
+    narrative ? 'تابع بسؤال أو أضف توضيحًا…' : 'اكتب سؤالك';
+  if (visible && returnFocus && matchMedia('(pointer:fine)').matches &&
+      [document.body,entry].includes(document.activeElement)) entry.focus({preventScroll:true});
+}
+
+const welcomeMessages = [
+  ['أهلًا بك في مساعد أعراف الذكي.', 'greeting'],
+  ['يسعدني وجودك معنا.', 'trust'],
+  ['والآن، أخبرني كيف أقدر أساعدك؟', 'prompt']
 ];
 
-var ST = [
-  'تحليل الاستفسار وتحديد الأنظمة ذات الصلة...',
-  'البحث في الأنظمة والمصادر الرسمية...',
-  'جمع المصادر الشارحة والمهنية...',
-  'إعداد الإجابة القانونية الموثقة...'
-];
+function openConversation() {
+  const dock = byId('dock');
+  let index = 0;
+  let timer;
+  let previousAvatar;
+  let finished = false;
 
-function toast(message){
-  var t = $('T');
-  if(!t){
-    alert(message);
+  function append(animate) {
+    const [text, style] = welcomeMessages[index++];
+    const from = previousAvatar?.getBoundingClientRect();
+    const row = message(text, 'assistant', 'welcome-message ' + style);
+    previousAvatar = row.querySelector('.av');
+    if (animate) {
+      // These three lines are local welcome copy. Server answers render immediately.
+      const value = row.querySelector('.value');
+      value.replaceChildren();
+      for (const [i,word] of text.split(' ').entries()) {
+        if (i) value.append(' ');
+        const token = element('span',word,'welcome-word');
+        token.style.setProperty('--word',i);
+        value.append(token);
+      }
+      if (from && previousAvatar.animate) {
+        const to = previousAvatar.getBoundingClientRect();
+        previousAvatar.animate([
+          {transform:'translate(' + (from.left-to.left) + 'px,' + (from.top-to.top) + 'px)'},
+          {transform:'none'}
+        ], {duration:330,easing:'cubic-bezier(.25,.9,.3,1)'});
+      }
+    }
+    keepInView();
+    return text.split(' ').length;
+  }
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    reduced.removeEventListener('change',onMotionChange);
+    dock.classList.remove('welcome-line');
+    setComposer(true);
+    dock.classList.add('appear');
+    keepInView();
+  }
+  function finishWithoutMotion() {
+    if (finished) return;
+    clearTimeout(timer);
+    log.classList.add('welcome-instant');
+    while (index < welcomeMessages.length) append(false);
+    finish();
+  }
+  function onMotionChange() {
+    if (reduced.matches) finishWithoutMotion();
+  }
+  function next() {
+    const count = append(true);
+    if (index < welcomeMessages.length) {
+      timer = setTimeout(next, 540 + count * 34);
+    } else {
+      timer = setTimeout(() => {
+        dock.classList.add('welcome-line');
+        timer = setTimeout(finish,220);
+      }, 240 + count * 34);
+    }
+  }
+  if (reduced.matches) { finishWithoutMotion(); return; }
+  reduced.addEventListener('change',onMotionChange);
+  // Let the outgoing gate uncover the first bubble before its reveal starts.
+  timer = setTimeout(next,220);
+}
+
+function enterChat() {
+  const gate = byId('gate');
+  if (!gate || gate.inert) return;
+  gate.inert = true;
+  const app = byId('app');
+  app.inert = false;
+  app.removeAttribute('aria-hidden');
+  const headerMark = app.querySelector('.brand-mark');
+  const start = byId('gMark').getBoundingClientRect();
+  const end = headerMark.getBoundingClientRect();
+
+  openConversation();
+  byId('chat-title').focus({preventScroll:true});
+
+  if (reduced.matches || !gate.animate || !end.width) {
+    gate.remove();
     return;
   }
-
-  t.textContent = message;
-  t.classList.add('show');
-
-  setTimeout(function(){
-    t.classList.remove('show');
-  }, 2200);
+  // Animate the real header mark from the terrace to its resting place.
+  byId('gMark').style.visibility = 'hidden';
+  gate.classList.add('leave');
+  headerMark.animate([
+    {transform:'translate(' + (start.left-end.left) + 'px,' + (start.top-end.top) +
+      'px) scale(' + start.width/end.width + ')'},
+    {transform:'none'}
+  ], {duration:440,easing:'cubic-bezier(.25,.9,.3,1)'});
+  const exit = gate.animate([{opacity:1},{opacity:0}],{duration:230,easing:'ease-out'});
+  exit.finished.catch(() => {}).then(() => gate.remove());
 }
 
-function setupFreeAssistantPage(){
-  // إخفاء شاشة الدخول نهائيًا
-  if($('LP')){
-    $('LP').classList.add('gone');
-    $('LP').style.display = 'none';
-  }
-
-  // إخفاء منصة الباقة نهائيًا
-  if($('PL')){
-    $('PL').classList.remove('show');
-    $('PL').style.display = 'none';
-  }
-
-  // فتح صفحة المساعد فقط
-  if($('AP')){
-    $('AP').classList.add('show');
-    $('AP').style.display = 'flex';
-  }
-
-  // تعديل زر العودة حتى لا يرجع للباقة
-  if($('ABK')){
-    $('ABK').innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">' +
-        '<path d="M19 12H5"/>' +
-        '<path d="M12 19l7-7-7-7"/>' +
-      '</svg>' +
-      'العودة للخدمات المباشرة';
-
-    $('ABK').onclick = function(){
-      window.location.href = 'services.html';
-    };
-  }
-
-  // تغيير وصف الشارة العلوية
-  var badge = document.querySelector('.abdg span:last-child');
-  if(badge){
-    badge.textContent = 'مجاني';
-  }
-
-  var brand = document.querySelector('.abtxt');
-  if(brand){
-    brand.textContent = 'المساعد القانوني المجاني';
-  }
-
-  V = 'home';
-  R();
-}
-
-function R(){
-  var m = $('M');
-  if(!m) return;
-
-  if(V === 'home') m.innerHTML = vH();
-  else if(V === 'loading') m.innerHTML = vL();
-  else if(V === 'result') m.innerHTML = vR();
-  else if(V === 'error') m.innerHTML = vE();
-}
-
-function vH(){
-  var h = '';
-
-  h += '<section class="hero fd">';
-  h +=   '<div class="hic">';
-  h +=     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=       '<path d="M12 2L2 7l10 5 10-5-10-5z"/>';
-  h +=       '<path d="M2 17l10 5 10-5"/>';
-  h +=       '<path d="M2 12l10 5 10-5"/>';
-  h +=     '</svg>';
-  h +=   '</div>';
-  h +=   '<h1>مساعدك القانوني <span class="gld">المجاني</span></h1>';
-  h +=   '<p>اسأل المساعد القانوني واحصل على إجابة قانونية موثقة من مصادر رسمية وشارحة.</p>';
-
-  h +=   '<div class="ai-note">';
-  h +=     '<div class="ai-note-icon">';
-  h +=       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=         '<circle cx="12" cy="12" r="10"/>';
-  h +=         '<path d="M12 8v4"/>';
-  h +=         '<path d="M12 16h.01"/>';
-  h +=       '</svg>';
-  h +=     '</div>';
-  h +=     '<div class="ai-note-text">';
-  h +=       '<strong>تنبيه مهم:</strong> المساعد القانوني أداة معلوماتية مساعدة، ولا يُعد استشارة قانونية أو تمثيلًا نظاميًا، ولا يغني عن مراجعة محامٍ مختص عند الحاجة.';
-  h +=     '</div>';
-  h +=   '</div>';
-
-  h += '</section>';
-
-  h += '<div class="sb fd" style="animation-delay:.1s">';
-  h +=   '<div class="st">';
-  h +=     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=       '<circle cx="11" cy="11" r="8"/>';
-  h +=       '<path d="M21 21l-4.35-4.35"/>';
-  h +=     '</svg>';
-  h +=     '<textarea class="si" id="si" rows="1" placeholder="اكتب استفسارك القانوني..." oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();go()}"></textarea>';
-  h +=   '</div>';
-
-  h +=   '<div class="sf">';
-  h +=     '<div class="shs">';
-  h +=       '<span class="sh">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>';
-  h +=         '</svg>';
-  h +=         'لا يتطلب تسجيل دخول';
-  h +=       '</span>';
-
-  h +=       '<span class="sh">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>';
-  h +=           '<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>';
-  h +=         '</svg>';
-  h +=         'كل معلومة بمصدرها';
-  h +=       '</span>';
-  h +=     '</div>';
-
-  h +=     '<button class="btn" onclick="go()">';
-  h +=       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">';
-  h +=         '<path d="M5 12h14"/>';
-  h +=         '<path d="M12 5l-7 7 7 7"/>';
-  h +=       '</svg>';
-  h +=       'ابحث الآن';
-  h +=     '</button>';
-  h +=   '</div>';
-  h += '</div>';
-
-  h += '<div class="tps fd" style="animation-delay:.2s">';
-  for(var i = 0; i < TP.length; i++){
-    h += '<button class="ch" onclick="TQ=\'' + TP[i] + '\';go()">' + TP[i] + '</button>';
-  }
-  h += '</div>';
-
-  return h;
-}
-
-function vL(){
-  var h = '';
-
-  h += '<div class="lw fd">';
-  h +=   '<div class="lsp"></div>';
-  h +=   '<div class="lt">جارٍ البحث والتحليل</div>';
-  h +=   '<div class="ls">يتم البحث في المصادر القانونية المتاحة...</div>';
-
-  h +=   '<div class="search-wait-note">';
-  h +=     '<div class="search-wait-icon">';
-  h +=       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=         '<path d="M12 2v4"/>';
-  h +=         '<path d="M12 18v4"/>';
-  h +=         '<path d="M4.93 4.93l2.83 2.83"/>';
-  h +=         '<path d="M16.24 16.24l2.83 2.83"/>';
-  h +=         '<path d="M2 12h4"/>';
-  h +=         '<path d="M18 12h4"/>';
-  h +=         '<path d="M4.93 19.07l2.83-2.83"/>';
-  h +=         '<path d="M16.24 7.76l2.83-2.83"/>';
-  h +=       '</svg>';
-  h +=     '</div>';
-  h +=     '<span>قد يستغرق البحث حتى دقيقة ونصف تقريبًا لجمع المصادر وتحليلها.</span>';
-  h +=   '</div>';
-
-  h +=   '<div class="stp">';
-
-  for(var i = 0; i < ST.length; i++){
-    var c = STEP > i ? 'ok' : STEP === i ? 'on' : '';
-    var ic = '';
-
-    if(STEP > i){
-      ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>';
-    }else if(STEP === i){
-      ic = '<div class="msp"></div>';
-    }else{
-      ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity=".3"><circle cx="12" cy="12" r="3"/></svg>';
-    }
-
-    h += '<div class="ss ' + c + '" id="s' + i + '">';
-    h +=   '<div class="si2">' + ic + '</div>';
-    h +=   '<span>' + ST[i] + '</span>';
-    h += '</div>';
-  }
-
-  h +=   '</div>';
-  h += '</div>';
-
-  return h;
-}
-
-function vR(){
-  if(!RES) return '';
-
-  var plain = String(RES.content || '').replace(/<[^>]*>/g, '');
-  var wc = plain.split(/\s+/).filter(function(w){ return w; }).length;
-
-  var h = '';
-
-  h += '<div class="rw fd">';
-  h +=   '<div class="rh">';
-  h +=     '<div class="rq">';
-  h +=       '<div class="rqi">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<circle cx="11" cy="11" r="8"/>';
-  h +=           '<path d="M21 21l-4.35-4.35"/>';
-  h +=         '</svg>';
-  h +=       '</div>';
-  h +=       '<span class="rqt">' + safeText(LQ) + '</span>';
-  h +=     '</div>';
-
-  h +=     '<div class="rac">';
-  h +=       '<button class="ab" onclick="cpR()">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<rect x="9" y="9" width="13" height="13" rx="2"/>';
-  h +=           '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
-  h +=         '</svg>';
-  h +=         'نسخ';
-  h +=       '</button>';
-
-  h +=       '<button class="ab" onclick="prR()">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<polyline points="6 9 6 2 18 2 18 9"/>';
-  h +=           '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>';
-  h +=           '<rect x="6" y="14" width="12" height="8"/>';
-  h +=         '</svg>';
-  h +=         'طباعة';
-  h +=       '</button>';
-  h +=     '</div>';
-  h +=   '</div>';
-
-  h +=   '<div class="ac">';
-  h +=     '<div class="am">';
-  h +=       '<div class="mt nv">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<path d="M12 2L2 7l10 5 10-5-10-5z"/>';
-  h +=           '<path d="M2 17l10 5 10-5"/>';
-  h +=         '</svg>';
-  h +=         (RES.type || 'دراسة قانونية');
-  h +=       '</div>';
-
-  h +=       '<div class="mt">';
-  h +=         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=           '<circle cx="12" cy="12" r="10"/>';
-  h +=           '<path d="M12 6v6l4 2"/>';
-  h +=         '</svg>';
-  h +=         new Date().toLocaleDateString('ar-SA');
-  h +=       '</div>';
-
-  h +=       '<div class="wc">' + wc + ' كلمة</div>';
-  h +=     '</div>';
-
-  var safeContent = DOMPurify.sanitize(RES.content || "", {
-  ALLOWED_TAGS: [
-    "div","p","br","strong","b","em","ul","ol","li",
-    "h2","h3","a","span"
-  ],
-  ALLOWED_ATTR: ["href","target","rel","class","dir"]
-});
-
-h += '<div class="ab2" id="AB">' + safeContent;
-
-  if(RES.sources && RES.sources.length){
-    h += '<div class="sc">';
-    h +=   '<div class="sct">';
-    h +=     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-    h +=       '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>';
-    h +=       '<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>';
-    h +=     '</svg>';
-    h +=     'فهرس المصادر';
-    h +=   '</div>';
-
-    for(var i = 0; i < RES.sources.length; i++){
-      var s = RES.sources[i];
-      var sourceType = s.sourceType || s.type || '';
-      var badge = '<span class="tb a">مصدر</span>';
-
-      if(String(sourceType).indexOf('رسمي') > -1){
-        badge = '<span class="tb o">رسمي</span>';
-      }
-
-      h += '<div class="sci">';
-      h +=   '<span class="scn">' + (i + 1) + '</span>';
-      h +=   '<div>';
-      h +=     '<div style="font-weight:600;color:var(--nv)">' + badge + safeText(s.title || 'مصدر') + '</div>';
-
-      if(s.url){
-        var cleanUrl = safeUrl(s.url);
-h += '<a href="' + cleanUrl + '" target="_blank" rel="noopener noreferrer" class="scl">' + safeText(cleanUrl) + '</a>';
-      }
-
-      h +=   '</div>';
-      h += '</div>';
-    }
-
-    h += '</div>';
-  }
-
-  h +=     '</div>';
-  h +=   '</div>';
-
-  h +=   '<button class="nb" onclick="goH()">';
-  h +=     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">';
-  h +=       '<circle cx="11" cy="11" r="8"/>';
-  h +=       '<path d="M21 21l-4.35-4.35"/>';
-  h +=     '</svg>';
-  h +=     'بحث جديد';
-  h +=   '</button>';
-
-  h += '</div>';
-
-  return h;
-}
-
-function vE(){
-  return '' +
-    '<div class="er fd">' +
-      '<div class="eri">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
-          '<circle cx="12" cy="12" r="10"/>' +
-          '<line x1="15" y1="9" x2="9" y2="15"/>' +
-          '<line x1="9" y1="9" x2="15" y2="15"/>' +
-        '</svg>' +
-      '</div>' +
-      '<div class="ert">حدث خطأ</div>' +
-      '<div class="erm">' + safeText(ERR || 'يرجى المحاولة') + '</div>' +
-      '<button class="rb" onclick="go()">إعادة المحاولة</button> ' +
-      '<button class="rb" onclick="goH()">بحث جديد</button>' +
-    '</div>';
-}
-
-function goH(){
-  V = 'home';
-  RES = null;
-  ERR = null;
-  TQ = '';
-  R();
-}
-
-function cpR(){
-  var b = $('AB');
-  if(!b) return;
-
-  navigator.clipboard.writeText(b.innerText).then(function(){
-    toast('تم النسخ');
+function initGate() {
+  const gate = byId('gate');
+  const stage = byId('gStage');
+  byId('gStart').addEventListener('click',enterChat);
+  gate.addEventListener('keydown',event => {
+    if (event.key === 'Enter' && event.target === gate) enterChat();
   });
+  const reset = () => {
+    stage.style.removeProperty('--dx');
+    stage.style.removeProperty('--dy');
+  };
+  stage.addEventListener('pointermove',event => {
+    if (reduced.matches || event.pointerType === 'touch') return;
+    const box = stage.getBoundingClientRect();
+    stage.style.setProperty('--dx',((event.clientX - box.left)/box.width - .5)*2 + 'px');
+    stage.style.setProperty('--dy',((event.clientY - box.top)/box.height - .5)*1.2 + 'px');
+  });
+  stage.addEventListener('pointerleave',reset);
+  if (location.hash === '#chat') enterChat();
+  else gate.focus({preventScroll:true});
 }
 
-function prR(){
-  var b = $('AB');
-  if(!b) return;
-
-  var w = window.open('', '_blank');
-
-  w.document.write(
-    '<html dir="rtl">' +
-      '<head>' +
-        '<meta charset="UTF-8">' +
-        '<title>تقرير قانوني</title>' +
-        '<style>' +
-          'body{font-family:Tajawal,Arial,sans-serif;padding:32px;line-height:2;color:#1B2B36}' +
-          'h2{color:#1B3A4B;border-bottom:2px solid #C9A96E;padding-bottom:8px}' +
-          'h3{color:#1B3A4B;margin-top:20px}' +
-          'strong{color:#1B3A4B}' +
-          'a{color:#1B3A4B}' +
-        '</style>' +
-      '</head>' +
-      '<body>' + b.innerHTML + '</body>' +
-    '</html>'
-  );
-
-  w.document.close();
-
-  setTimeout(function(){
-    w.print();
-  }, 400);
+function showQuestion(data) {
+  if (!data.question?.trim()) throw new Error('وصل استيضاح غير مكتمل. أعد المحاولة.');
+  pending = data;
+  const row = message(data.question);
+  if (data.reason) row.querySelector('.bubble').append(element('span',data.reason,'hint fadein'));
+  byId('choices').replaceChildren();
+  for (const [i,choice] of (data.choices || []).entries()) {
+    const chip = button(choice,() => { entry.value = choice; send(chip.getBoundingClientRect()); });
+    chip.className = 'chip';
+    chip.style.setProperty('--i',i);
+    byId('choices').append(chip);
+  }
+  return row;
 }
 
-function anim(){
-  if(V !== 'loading') return;
+// A retrieved official URL is evidence of a search result. Its presence alone
+// cannot establish that it supports an individual sentence in the answer.
+function reportText(content) {
+  return content.replace(/\(\s*\[(?:[^\]\n]+)\]\(https?:\/\/[^\s<>)]+\)\s*\)/gi, '')
+    .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s<>)]+\)/gi, '$1')
+    .replace(/https?:\/\/[^\s<>"،؛）)]+/gi, '');
+}
 
-  if(STEP < ST.length - 1){
-    STEP++;
-
-    for(var i = 0; i < ST.length; i++){
-      var el = $('s' + i);
-      if(!el) continue;
-
-      el.className = 'ss' + (STEP > i ? ' ok' : STEP === i ? ' on' : '');
-
-      var ic = el.querySelector('.si2');
-      if(!ic) continue;
-
-      if(STEP > i){
-        ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>';
-      }else if(STEP === i){
-        ic.innerHTML = '<div class="msp"></div>';
+function report(data) {
+  if (!data.content?.trim()) throw new Error('لم تصل إجابة قابلة للعرض. أعد المحاولة.');
+  const template = document.createElement('template');
+  template.innerHTML = reportText(data.content);
+  const root = template.content.querySelector('.legal-answer') || template.content;
+  const blocks = [...root.childNodes].filter(n => n.textContent.trim());
+  if (!blocks.length) throw new Error('لم تصل إجابة قابلة للعرض.');
+  const row = element('article','','report answer');
+  row.setAttribute('aria-label','تقرير الاستشارة القانونية');
+  const summary = element('header','','ans-sum');
+  summary.append(element('div','الخلاصة القانونية','ans-k'),element('h2',data.type || 'الاستشارة القانونية'));
+  const body = element('div','','report-body');
+  row.append(summary,body);
+  // Unwrap the server's section containers while preserving paragraph and list boundaries.
+  let hasLead = false;
+  const paragraphs = [];
+  for (const block of blocks) {
+    const children = block.matches?.('.section') ? [...block.childNodes] : [block];
+    for (const child of children) {
+      if (!child.textContent.trim()) continue;
+      const heading = child.matches?.('h2,h3');
+      const node = heading ? element('h3',child.textContent) : formatNode(child);
+      const target = hasLead ? body : summary;
+      target.append(node);
+      for (const br of child.querySelectorAll?.('br') || []) br.replaceWith('\n');
+      paragraphs.push(child.matches?.('ol,ul') ? [...child.children].map((li,i) =>
+        (child.matches('ol') ? (i+1)+'. ' : '• ') + li.textContent.trim()).join('\n') : child.textContent.trim());
+      if (!heading) hasLead = true;
+    }
+  }
+  previousAnswer = paragraphs.join('\n\n');
+  const sources = (data.sources || []).filter(source => source && safeUrl(source.url));
+  const citations = Array.isArray(data.citations) ? data.citations : [];
+  const referenceText = [];
+  if (citations.length || sources.length) {
+    const list = element('section','','sources');
+    body.append(list);
+    const linked = new Set();
+    for (const [kind,title] of [['statute','المراجع النظامية'],['judgment','المراجع القضائية']]) {
+      const group = citations.filter(c=>c.kind===kind);
+      if (!group.length) continue;
+      list.append(element('h3',title));
+      referenceText.push(title);
+      for (const c of group) {
+        const url = safeUrl(c.url);
+        const link = url && !linked.has(url) && !sources.some(s=>s.url===url);
+        const line = link ? externalLink(url) : element('div');
+        line.className = 'src';
+        const label = element('span');
+        const details = [c.title,'«'+c.quote+'»',c.source];
+        label.append(element('b',c.title),element('p',details[1]),element('span',c.source));
+        if (c.relevance) {
+          details.push('وجه الاستدلال — '+c.relevance);
+          label.append(element('p',details.at(-1)));
+        }
+        line.append(label);
+        if (link) {
+          linked.add(url);
+          details.push(url);
+          line.append(element('span','↗'));
+        }
+        list.append(line);
+        referenceText.push(details.join('\n'));
       }
     }
-
-    setTimeout(anim, 2500 + Math.random() * 2000);
-  }
-}
-
-function go(){
-  var inp = $('si');
-  var q = TQ || (inp ? inp.value.trim() : '');
-  TQ = '';
-
-  if(!q){
-    if(LQ) q = LQ;
-    else return;
-  }
-
-  LQ = q;
-  V = 'loading';
-  STEP = 0;
-  R();
-
-  setTimeout(anim, 1500);
-
-  fetch('/api/free-ask', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      query: q
-    })
-  })
-  .then(function(r){
-    return r.json();
-  })
-  .then(function(d){
-    if(d.error){
-      throw new Error(d.error);
+    if (sources.length) list.append(element('h3','مصادر البحث الرسمية'));
+    for (const source of sources) {
+      const a = externalLink(safeUrl(source.url));
+      a.className = 'src';
+      const label = element('span');
+      label.append(element('b',source.title || new URL(a.href).hostname),element('small',[new URL(a.href).hostname,source.sourceType].filter(Boolean).join(' · ')));
+      a.append(label,element('span','↗')); list.append(a);
     }
-
-    RES = {
-      content: d.content || '',
-      sources: d.sources || [],
-      type: d.type || 'دراسة قانونية'
-    };
-
-    V = 'result';
-    R();
-  })
-  .catch(function(e){
-    ERR = e.message || 'حدث خطأ';
-    V = 'error';
-    R();
-  });
+  }
+  const tools = element('div','','ans-foot');
+  tools.append(element('small','إجابة آلية لم يراجعها محامٍ'));
+  const copyText = [data.type || 'الاستشارة القانونية',previousAnswer,...referenceText,...sources.map(s=>[s.title,s.sourceType,s.url].filter(Boolean).join(' '))].join('\n');
+  tools.append(button('نسخ الإجابة',async () => {
+    try { await navigator.clipboard.writeText(copyText); notice('تم نسخ الإجابة.'); }
+    catch { notice('تعذّر النسخ. يمكنك تحديد نص الإجابة ونسخه.'); }
+  }),button('طباعة',()=>{ row.classList.add('printing'); window.print(); }));
+  row.append(tools);
+  const handoff = element('aside','','handoff lawyer');
+  const invitation = element('div');
+  const link = element('a','طلب محامٍ مختص','btn btn-dark');
+  link.href = 'cases.html';
+  invitation.append(element('h3','هل تحتاج إلى محامٍ يتولى قضيتك؟'),
+    element('p','يمكنك إرسال طلبك عبر أعراف ليطّلع عليه محامٍ مختص.'));
+  handoff.append(invitation,link);
+  log.querySelector('.handoff')?.remove();
+  log.append(row,handoff);
+  return row;
 }
 
-document.addEventListener('DOMContentLoaded', function(){
-  setupFreeAssistantPage();
+function showActivity(stage) {
+  const analyzing = ['search','analyze','verify'].includes(stage);
+  byId('typing').hidden = analyzing;
+  byId('work-card').hidden = !analyzing;
+  const status = byId('activity');
+  status.classList.toggle('sr',!analyzing);
+  (analyzing ? byId('work-card') : byId('working')).append(status);
+  status.textContent = activities[stage] || 'جارٍ إرسال رسالتك…';
+}
+
+async function analyze() {
+  if (activeRequest || !draft) return;
+  setComposer(false);
+  notice('');
+  byId('failure').hidden = true;
+  showActivity('send');
+  byId('working').hidden = false;
+  keepInView();
+  const request = new AbortController();
+  activeRequest = request;
+  const timer = setTimeout(()=>request.abort(),135000);
+  try {
+    const response = await fetch('/api/free-ask',{method:'POST',
+      headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},
+      body:JSON.stringify(draft.payload),signal:request.signal});
+    const data = await readResult(response,request);
+    let row;
+    if (data.kind === 'conversation' && data.text?.trim()) {
+      recentChat.push({user:draft.text.slice(0,500),reply:data.text.slice(0,500)});
+      if (recentChat.length > 4) recentChat.shift();
+      if (draft.record) {
+        // An unrelated edit is a side conversation, not a replacement legal fact.
+        message(draft.text,'user').querySelector('.bubble').disabled = true;
+      } else draft.row.querySelector('.bubble').disabled = true;
+      row = message(data.text);
+    } else {
+      if (data.kind === 'clarification') row = showQuestion(data);
+      else if (data.kind === 'answer') { row = report(data); pending = null; }
+      else throw new Error('تعذرت قراءة نوع رد المساعد. أعد المحاولة.');
+      narrative = draft.payload.query;
+      turns = draft.payload.turns;
+      if (draft.record) {
+        const record = draft.record;
+        record.text = draft.text;
+        record.row.querySelector('.value').textContent = draft.text;
+        if (!record.row.querySelector('.edited')) record.row.querySelector('.bubble').append(element('small','معدّلة','edited'));
+      } else makeEditable(draft.row,draft.text,draft.index);
+    }
+    draft = null;
+    byId('working').hidden = true;
+    if (turns.length < 36) setComposer(true);
+    else notice('بلغت هذه الجلسة حدّ الرسائل. يمكنك نسخ الإجابة وبدء محادثة جديدة.');
+    keepInView(row);
+  } catch (error) {
+    byId('error').textContent = request.signal.aborted ? 'انتهت مهلة الاتصال. يمكنك إعادة المحاولة.' :
+      error instanceof TypeError ? 'تعذّر الاتصال بالخدمة. تحقق من اتصالك وأعد المحاولة.' : error.message;
+    byId('failure').hidden = false;
+    keepInView();
+  } finally {
+    clearTimeout(timer);
+    activeRequest = null;
+    byId('working').hidden = true;
+  }
+}
+
+function makeEditable(row,text,index) {
+  const record = {row,text,index};
+  row.classList.add('editable');
+  const edit = button('تعديل',()=>startEdit(record));
+  edit.className = 'edit-act';
+  const bubble = row.querySelector('.bubble');
+  bubble.title = 'عرض خيار تعديل الرسالة';
+  bubble.onclick = () => row.classList.toggle('show-edit');
+  row.append(edit);
+}
+
+function send(origin) {
+  if (activeRequest || draft || byId('composer').hidden) return;
+  if (reading) return notice('يجري فتح الملف النصي. انتظر اكتمال قراءته.');
+  const text = entry.value.trim();
+  if (!text) { entry.focus({preventScroll:true}); return; }
+  if (editing?.text === text) { closeEdit(); return; }
+  const record = editing;
+  const index = record ? record.index : narrative ? turns.length : -1;
+  const next = turns.slice();
+  const query = index === -1 ? text : narrative;
+  if (record && index >= 0) {
+    const prior = next[index];
+    const field = prior.kind === 'followup' ? 'question' : 'answer';
+    next[index] = {...prior,[field]:text};
+  } else if (!record && index >= 0) {
+    next.push(pending ? {kind:'clarification',question:pending.question,topic:pending.topic,answer:text} :
+      {kind:'followup',question:text,answer:previousAnswer});
+  }
+  if (next.some(t=>t.answer.length>18000) || JSON.stringify(next).length > 90000)
+    return notice('بلغت المحادثة حدّ طول السياق. يمكنك نسخ التحليل وبدء محادثة جديدة.');
+  const row = record ? record.row : message(text,'user');
+  if (!record && origin && !reduced.matches && row.animate) {
+    const bubble = row.querySelector('.bubble');
+    const destination = bubble.getBoundingClientRect();
+    bubble.animate([
+      {transform:'translate(' + Math.max(-40,Math.min(40,origin.left-destination.left)) + 'px,8px) scale(.97)'},
+      {transform:'none'}
+    ], {duration:210,easing:'cubic-bezier(.2,.8,.25,1)'});
+  }
+  draft = {row,text,index,record,payload:{sessionId,query,turns:next,document:documentText,interactive:true,
+    pendingTopics:pending?.pendingTopics || [],
+    recentChat:recentChat.slice(),revision:record ? text : '',revisionIndex:record ? index : null}};
+  if (record) closeEdit();
+  if (documentText && fileChanged && !record) {
+    row.querySelector('.bubble').append(element('small','مرفق نصي · '+byId('filename').textContent,'file-caption'));
+    fileChanged = false;
+  }
+  entry.value = '';
+  resizeEntry();
+  follow = true;
+  returnFocus = true;
+  byId('restart').hidden = false;
+  analyze();
+}
+
+function startEdit(record) {
+  if (activeRequest || !byId('failure').hidden || turns.length >= 36) return;
+  editing = record;
+  byId('editText').textContent = record.text;
+  byId('editBar').hidden = false;
+  entry.value = record.text;
+  setComposer(true);
+  entry.maxLength = record.index < 0 ? 8000 : 6000;
+  entry.placeholder = 'صحّح رسالتك…';
+  resizeEntry(); entry.focus({preventScroll:true});
+}
+function closeEdit() {
+  editing = null;
+  byId('editBar').hidden = true;
+  entry.value = '';
+  setComposer(true);
+  resizeEntry();
+}
+byId('editCancel').onclick = closeEdit;
+byId('composer').onsubmit = event => { event.preventDefault(); send(); };
+byId('retry').onclick = analyze;
+byId('revise').onclick = () => {
+  if (!draft || activeRequest) return;
+  const failed = draft;
+  draft = null;
+  byId('failure').hidden = true;
+  if (failed.record) startEdit(failed.record);
+  else {
+    failed.row.remove();
+    setComposer(true);
+  }
+  entry.value = failed.text;
+  resizeEntry(); entry.focus({preventScroll:true});
+};
+byId('restart').onclick = ()=>byId('reset-dialog').showModal();
+byId('reset-dialog').onclose = () => {
+  if (byId('reset-dialog').returnValue === 'reset') { activeRequest?.abort(); history.replaceState(null,'','#chat'); location.reload(); }
+};
+function resizeEntry() {
+  byId('send').disabled = !entry.value.trim();
+  entry.style.height = 'auto';
+  entry.style.height = Math.min(entry.scrollHeight,115) + 'px';
+}
+entry.oninput = resizeEntry;
+entry.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && matchMedia('(pointer:fine)').matches) {
+    event.preventDefault(); byId('composer').requestSubmit();
+  }
+};
+
+let toastTimer;
+function notice(value) {
+  const toast = byId('notice');
+  clearTimeout(toastTimer);
+  toast.textContent = value;
+  toast.classList.toggle('show',!!value);
+  if (value) toastTimer = setTimeout(()=>toast.classList.remove('show'),4000);
+}
+let fileChanged = false;
+byId('attach').onclick = () => byId('attachment').click();
+byId('remove').onclick = () => {
+  fileVersion++; reading = 0; documentText = ''; fileChanged = false;
+  byId('attachment').value = ''; byId('file-info').hidden = true; notice('');
+};
+byId('attachment').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const version = ++fileVersion;
+  reading = version;
+  try {
+    if (!/\.txt$/i.test(file.name) || file.size > 80000) throw new Error();
+    const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).trim();
+    if (fileVersion !== version) return;
+    if (!text || text.length > 20000 || text.includes('\0')) throw new Error();
+    documentText = text; fileChanged = true;
+    byId('filename').textContent = file.name;
+    byId('file-info').hidden = false;
+    notice('');
+  } catch {
+    if (fileVersion === version) notice('يُقبل ملف TXT بترميز UTF-8 حتى ٢٠ ألف حرف. قراءة PDF والصور غير متاحة.');
+  } finally {
+    if (fileVersion === version) { reading = 0; event.target.value = ''; }
+  }
+};
+
+window.addEventListener('afterprint',()=>log.querySelector('.printing')?.classList.remove('printing'));
+// Safari can pan the visual viewport as well as shrink it. Android may resize
+// the layout viewport instead. Position the shell against the visible rectangle once per frame.
+const viewport = window.visualViewport;
+const rootStyle = document.documentElement.style;
+let viewportFrame = 0;
+function fitViewport() {
+  viewportFrame = 0;
+  if (viewport && Math.abs(viewport.scale - 1) > .01) return;
+  rootStyle.setProperty('--app-h',(viewport?.height || window.innerHeight) + 'px');
+  rootStyle.setProperty('--app-top',(viewport?.offsetTop || 0) + 'px');
+}
+function scheduleViewportFit() {
+  if (!viewportFrame) viewportFrame = requestAnimationFrame(fitViewport);
+}
+fitViewport();
+viewport?.addEventListener('scroll',scheduleViewportFit,{passive:true});
+viewport?.addEventListener('resize',scheduleViewportFit);
+window.addEventListener('resize',scheduleViewportFit);
+
+// Only re-anchor on a change of the reading area's height. A reader higher up
+// keeps the same scrollTop when the keyboard or a multiline composer takes space.
+let readingHeight = scroll.clientHeight;
+const layoutObserver = new ResizeObserver(() => {
+  rootStyle.setProperty('--dock-h',byId('dock').offsetHeight + 'px');
+  const height = scroll.clientHeight;
+  if (height !== readingHeight && follow) scroll.scrollTop = scroll.scrollHeight;
+  readingHeight = height;
 });
+layoutObserver.observe(scroll);
+layoutObserver.observe(byId('dock'));
+initGate();

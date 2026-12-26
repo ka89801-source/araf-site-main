@@ -63,6 +63,8 @@
       cursor:pointer;
     }
   </style>
+<link rel="stylesheet" href="whatsapp.css">
+<script defer src="whatsapp.js"></script>
 </head>
 <body>
   <div class="card">
@@ -73,15 +75,7 @@
 
   <script>
     document.getElementById('enterBtn').addEventListener('click', function () {
-      const oldUser = JSON.parse(localStorage.getItem('araf_user') || '{}');
-
-      localStorage.setItem('araf_user', JSON.stringify({
-        name: oldUser.name || oldUser.full_name || 'user',
-        full_name: oldUser.full_name || oldUser.name || 'user',
-        phone: oldUser.phone || '0000000000'
-      }));
-
-      window.location.href = "index.html";
+      window.location.href = "home.html";
     });
   </script>
 </body>

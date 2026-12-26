@@ -159,7 +159,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     font-size:10px;
     font-weight:500;
     color:var(--gdl);
-    letter-spacing:1px;
+    letter-spacing:normal;word-spacing:normal;
     display:block;
   }
 
@@ -1251,6 +1251,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     .wl-reveal{opacity:1;transform:none}
   }
 </style>
+<script src="service-prices.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
+<link rel="stylesheet" href="whatsapp.css">
+<script defer src="whatsapp.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -1285,7 +1290,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   <div class="wl-container">
     <div class="topbar">
-      <a class="brand" href="index.html">
+      <a class="brand" href="home.html">
         <span class="brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
         <span>
           <span class="brand-name">أعراف</span>
@@ -1293,7 +1298,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </span>
       </a>
 
-      <a class="back-btn" href="choose-service.html">
+      <a class="back-btn" data-previous-page href="choose-service.html">
         <span>العودة للصفحة السابقة</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -1634,7 +1639,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </section>
 
 <!-- ================= الدعم الفني ================= -->
-<section class="support-section">
+<section class="support-section" id="support">
   <div class="wl-container">
     <div class="support-strip wl-reveal">
       <div class="support-icon" aria-hidden="true">
@@ -1675,14 +1680,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           </div>
           <div class="field">
             <label for="phone">رقم الجوال</label>
-            <input id="phone" inputmode="tel" placeholder="05xxxxxxxx" required type="text"/>
+            <input id="phone" autocomplete="tel" inputmode="tel" placeholder="05xxxxxxxx" required type="tel"/>
           </div>
           <div class="field full">
             <label for="details">وصف الطلب</label>
             <textarea id="details" placeholder="اشرح طلبك القانوني باختصار، وأي تفاصيل تساعد على فهم احتياجك" required></textarea>
           </div>
           <div class="field full">
-            <label for="attachments">مرفقات (اختياري)</label>
+            <label for="attachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.</label>
             <input id="attachments" multiple type="file"/>
           </div>
         </div>
@@ -1783,11 +1788,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="support-field">
         <label for="supportPhone">رقم الجوال</label>
-        <input id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="text"/>
+        <input id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="tel"/>
       </div>
       <div class="support-field">
         <label for="supportProblem">وصف المشكلة</label>
         <textarea id="supportProblem" placeholder="اشرح المشكلة التي واجهتك بوضوح"></textarea>
+      </div>
+      <div class="support-field" hidden style="display:none">
+        <label for="customAttachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.</label>
+        <input id="customAttachments" multiple type="file"/>
       </div>
       <button class="support-submit" id="supportSubmit" type="submit">إرسال المشكلة</button>
       <div class="support-msg" id="supportMsg"></div>
@@ -1801,62 +1810,62 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   var SERVICE_TRACKING = {
   'استشارة قانونية': {
     id: 'legal_consultation',
-    value: 100
+    value: aarafServicePrices['استشارة قانونية']
   },
 
   'طلب دراسة قضية': {
     id: 'case_study',
-    value: 400
+    value: aarafServicePrices['طلب دراسة قضية']
   },
 
   'مراجعة عقد': {
     id: 'contract_review',
-    value: 150
+    value: aarafServicePrices['مراجعة عقد']
   },
 
   'صياغة عقد': {
     id: 'contract_drafting',
-    value: 450
+    value: aarafServicePrices['صياغة عقد']
   },
 
   'خدمات ناجز': {
     id: 'najiz_services',
-    value: 200
+    value: aarafServicePrices['خدمات ناجز']
   },
 
   'إعداد مذكرة قانونية': {
     id: 'legal_memo',
-    value: 300
+    value: aarafServicePrices['إعداد مذكرة قانونية']
   },
 
   'صياغة خطاب رسمي': {
     id: 'official_letter',
-    value: 150
+    value: aarafServicePrices['صياغة خطاب رسمي']
   },
 
   'الاعتراض على مخالفة حكومية': {
     id: 'government_violation_objection',
-    value: 250
+    value: aarafServicePrices['الاعتراض على مخالفة حكومية']
   },
 
   'تجهيز صحيفة دعوى': {
     id: 'statement_of_claim',
-    value: 350
+    value: aarafServicePrices['تجهيز صحيفة دعوى']
   },
 
   'حضور جلسة قضائية نيابة عن العميل': {
     id: 'hearing_attendance',
-    value: 300
+    value: aarafServicePrices['حضور جلسة قضائية نيابة عن العميل']
   },
 
   'تقديم طلب تنفيذ عبر ناجز': {
     id: 'execution_request',
-    value: 300
+    value: aarafServicePrices['تقديم طلب تنفيذ عبر ناجز']
   }
 };
 
 
-function pushServiceTrackingEvent(eventName, serviceName) {
+function pushServiceTrackingEvent(eventName, serviceName, receipt) {
 
   var service = SERVICE_TRACKING[serviceName];
 
@@ -1866,13 +1875,15 @@ function pushServiceTrackingEvent(eventName, serviceName) {
 
   window.dataLayer = window.dataLayer || [];
 
-  window.dataLayer.push({
+  const event = {
     event: eventName,
     service_id: service.id,
     service_name: serviceName,
     service_value: service.value,
     currency: 'SAR'
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 }
 
   (function fillUserData(){
@@ -1957,24 +1968,16 @@ document.body.style.overflow = 'hidden';
     }
 
     if(submitBtn){
-      submitBtn.disabled = true;
+      if (submitBtn.disabled) return;      submitBtn.disabled = true;
       submitBtn.classList.add('loading');
       submitBtn.innerHTML = '<span>جارٍ إرسال الطلب...</span>';
     }
 
     try{
-      var res = await fetch('/api/create-service-request', {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          customer_name: name,
-          customer_phone: phone,
-          service_type: selectedServiceName,
-          service_name: selectedServiceName,
-          details: details,
-          attachments: Array.from(files || []).map(function(file){ return file.name; })
-        })
-      });
+      var res = await AarafIntake.submit('/api/create-service-request', {
+        customer_name:name, customer_phone:phone, service_type:selectedServiceName,
+        service_name:selectedServiceName, details:details
+      }, files, submitBtn);
 
       var data = await res.json();
 
@@ -1984,8 +1987,7 @@ document.body.style.overflow = 'hidden';
 
 pushServiceTrackingEvent(
   'service_request_submitted',
-  selectedServiceName
-);
+  selectedServiceName, data.request.id);
 
 document.getElementById('orderForm').reset();
 closeOrder();
@@ -2061,6 +2063,10 @@ showOrderSuccess();
   });
 
   function openSupportModal(mode){
+    var files = document.getElementById('customAttachments');
+    files.disabled = files.parentElement.hidden = mode !== 'custom';
+    files.parentElement.style.display = files.disabled ? 'none' : '';
+    if(files.disabled) files.value = '';
     var modal = document.getElementById('supportModal');
     var title = document.querySelector('.support-modal-title');
     var labels = document.querySelectorAll('.support-field label');
@@ -2127,6 +2133,7 @@ showOrderSuccess();
         return;
       }
 
+      if (btn.disabled) return;
       btn.disabled = true;
       btn.textContent = 'جارٍ الإرسال...';
       msg.textContent = '';
@@ -2145,8 +2152,7 @@ showOrderSuccess();
               customer_phone: phone,
               service_type: 'الخدمات المباشرة',
               service_name: 'طلب خدمة غير موجودة',
-              details: problem,
-              attachments: []
+              details: problem
             }
           : {
               name: name,
@@ -2154,11 +2160,8 @@ showOrderSuccess();
               problem: problem
             };
 
-        var res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(requestData)
-        });
+        var res = await AarafIntake.submit(endpoint, requestData,
+          isCustomService ? document.getElementById('customAttachments').files : [], btn);
 
         var data = await res.json();
 

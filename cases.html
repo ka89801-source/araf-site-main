@@ -158,7 +158,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     font-size:10px;
     font-weight:500;
     color:var(--gdl);
-    letter-spacing:1px;
+    letter-spacing:normal;word-spacing:normal;
     display:block;
   }
 
@@ -1151,6 +1151,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     .wl-reveal{opacity:1;transform:none}
   }
 </style>
+<script src="service-prices.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
+<link rel="stylesheet" href="whatsapp.css">
+<script defer src="whatsapp.js"></script>
 </head>
 <body>
  <!-- Google Tag Manager (noscript) -->
@@ -1185,7 +1190,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   <div class="wl-container">
     <div class="topbar">
-      <a class="brand" href="index.html">
+      <a class="brand" href="home.html">
         <span class="brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
         <span>
           <span class="brand-name">أعراف</span>
@@ -1193,7 +1198,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </span>
       </a>
 
-      <a class="back-btn" href="choose-service.html">
+      <a class="back-btn" data-previous-page href="choose-service.html">
         <span>العودة للصفحة السابقة</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -1343,6 +1348,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <label for="caseDetails">اشرح قضيتك باختصار (اختياري)</label>
         <textarea id="caseDetails" placeholder="اكتب ملخصاً بسيطاً للقضية، وسيتواصل معك المحامي لاستكمال المستندات."></textarea>
       </div>
+      <div class="field">
+        <label for="caseAttachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.</label>
+        <input id="caseAttachments" multiple type="file"/>
+      </div>
 
       <div class="trust-box">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -1449,11 +1458,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
       <div class="support-field">
         <label for="supportPhone">رقم الجوال</label>
-        <input autocomplete="tel" id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="text"/>
+        <input autocomplete="tel" id="supportPhone" inputmode="tel" placeholder="05xxxxxxxx" type="tel"/>
       </div>
       <div class="support-field">
         <label for="supportProblem">اشرح بشكل مختصر نوع القضية التي ترغب بالتوكيل فيها</label>
         <textarea id="supportProblem" placeholder="اكتب تفاصيل القضية بأسلوبك"></textarea>
+      </div>
+      <div class="support-field" hidden style="display:none">
+        <label for="customAttachments">مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.</label>
+        <input id="customAttachments" multiple type="file"/>
       </div>
       <button class="support-submit" id="supportSubmit" type="submit">إرسال الطلب</button>
       <div class="support-msg" id="supportMsg"></div>
@@ -1507,7 +1520,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 };
 
 
-function pushCaseTrackingEvent(eventName, serviceName) {
+function pushCaseTrackingEvent(eventName, serviceName, receipt) {
 
   var service = CASE_TRACKING[serviceName];
 
@@ -1517,13 +1530,15 @@ function pushCaseTrackingEvent(eventName, serviceName) {
 
   window.dataLayer = window.dataLayer || [];
 
-  window.dataLayer.push({
+  const event = {
     event: eventName,
     service_id: service.id,
     service_name: serviceName,
     service_value: service.value,
     currency: 'SAR'
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 }
 
   var caseServices = [
@@ -1612,6 +1627,7 @@ function pushCaseTrackingEvent(eventName, serviceName) {
   }
 
   function openOrder(name, price){
+    if(selectedService !== name) document.getElementById('caseAttachments').value = '';
     selectedService = name;
     selectedPrice = price;
 
@@ -1650,28 +1666,19 @@ document.body.style.overflow = 'hidden';
       return;
     }
 
-    if(!/^05\d{8}$/.test(phone)){
-      msg.textContent = 'رقم الجوال غير صحيح.';
-      return;
-    }
-
+    if (btn.disabled) return;
     btn.disabled = true;
     btn.textContent = 'جارٍ إرسال الطلب...';
     msg.textContent = '';
 
     try{
-      var res = await fetch('/api/create-service-request', {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({
+      var res = await AarafIntake.submit('/api/create-service-request', {
           customer_name: name,
           customer_phone: phone,
           service_type: 'التوكيل في القضايا',
           service_name: selectedService,
-          details: details,
-          attachments: []
-        })
-      });
+          details: details
+        }, document.getElementById('caseAttachments').files, btn);
 
       var data = await res.json();
 
@@ -1682,8 +1689,7 @@ document.body.style.overflow = 'hidden';
 
       pushCaseTrackingEvent(
   'service_request_submitted',
-  selectedService
-);
+  selectedService, data.request.id);
       closeOrder();
 
       document.getElementById('caseSuccessModal').classList.add('show');
@@ -1692,9 +1698,10 @@ document.body.style.overflow = 'hidden';
       document.getElementById('customerName').value = '';
       document.getElementById('customerPhone').value = '';
       document.getElementById('caseDetails').value = '';
+      document.getElementById('caseAttachments').value = '';
 
     }catch(e){
-      msg.textContent = 'حدث خطأ أثناء إرسال الطلب.';
+      msg.textContent = e.message || 'حدث خطأ أثناء إرسال الطلب.';
     }finally{
       btn.disabled = false;
       btn.textContent = 'إرسال الطلب';
@@ -1767,6 +1774,10 @@ document.body.style.overflow = 'hidden';
   }
 
   function openSupportModal(mode){
+    var files = document.getElementById('customAttachments');
+    files.disabled = files.parentElement.hidden = mode !== 'custom-case';
+    files.parentElement.style.display = files.disabled ? 'none' : '';
+    if(files.disabled) files.value = '';
     if(mode !== 'custom-case'){
       setSupportMode('support');
     }
@@ -1813,6 +1824,7 @@ document.body.style.overflow = 'hidden';
         return;
       }
 
+      if (btn.disabled) return;
       btn.disabled = true;
       btn.textContent = 'جارٍ الإرسال...';
       msg.textContent = '';
@@ -1831,8 +1843,7 @@ document.body.style.overflow = 'hidden';
               customer_phone: phone,
               service_type: 'التوكيل في القضايا',
               service_name: 'طلب قضية غير موجودة',
-              details: problem,
-              attachments: []
+              details: problem
             }
           : {
               name: name,
@@ -1840,11 +1851,8 @@ document.body.style.overflow = 'hidden';
               problem: problem
             };
 
-        var res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(requestData)
-        });
+        var res = await AarafIntake.submit(endpoint, requestData,
+          isCustomCase ? document.getElementById('customAttachments').files : [], btn);
 
         var data = await res.json();
 

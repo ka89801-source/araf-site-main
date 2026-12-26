@@ -234,7 +234,7 @@ textarea{
   font-size:10px;
   font-weight:500;
 
-  letter-spacing:1px;
+  letter-spacing:normal;word-spacing:normal;
 }
 
 .home-btn{
@@ -1367,6 +1367,16 @@ textarea{
   font-size:12.5px;
 }
 
+.order-modal.is-custom .selected-service{
+  flex-wrap:wrap;
+  row-gap:4px;
+}
+
+.order-modal.is-custom .selected-service-price{
+  max-width:100%;
+}
+
+.order-modal.is-custom #priceLabel,
 .order-total strong{
   color:var(--nv);
 
@@ -1771,6 +1781,11 @@ textarea{
 
 </style>
 
+<script src="service-prices.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
+<link rel="stylesheet" href="whatsapp.css">
+<script defer src="whatsapp.js"></script>
 </head>
 
 
@@ -2252,7 +2267,7 @@ textarea{
           <div class="order-field full">
 
             <label for="attachments">
-              مرفقات (اختياري)
+              مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.
             </label>
 
             <input
@@ -3089,7 +3104,7 @@ function openOrder(options){
   document.getElementById(
     'selectedPrice'
   ).textContent =
-    priceText;
+    selectedIsCustom ? 'السعر يحدد بعد المراجعة' : priceText;
 
 
   document.getElementById(
@@ -3106,9 +3121,9 @@ function openOrder(options){
       : 'المبلغ المستحق:';
 
 
-  document.getElementById(
-    'orderModal'
-  ).classList.add('show');
+  const modal = document.getElementById('orderModal');
+  modal.classList.toggle('is-custom', selectedIsCustom);
+  modal.classList.add('show');
 
 
   document.body.style.overflow =
@@ -3221,13 +3236,13 @@ function closeSuccess(){
    تتبع الأحداث
 ================================================== */
 
-function pushTrackingEvent(eventName){
+function pushTrackingEvent(eventName, receipt){
 
   window.dataLayer =
     window.dataLayer || [];
 
 
-  window.dataLayer.push({
+  const event = {
 
     event:eventName,
 
@@ -3247,7 +3262,9 @@ function pushTrackingEvent(eventName){
 
     currency:'SAR'
 
-  });
+  };
+  if (receipt) AarafIntake.track(receipt,event);
+  else window.dataLayer.push(event);
 
 }
 
@@ -3366,15 +3383,7 @@ document.getElementById(
     }
 
 
-    if(!/^05\d{8}$/.test(phone)){
-
-      message.textContent =
-        'رقم الجوال غير صحيح، يجب أن يبدأ بـ 05 ويتكون من 10 أرقام.';
-
-      return;
-
-    }
-
+    if (submitButton.disabled) return;
 
     submitButton.disabled = true;
 
@@ -3385,45 +3394,10 @@ document.getElementById(
     try{
 
       const response =
-        await fetch(
-          '/api/create-service-request',
-          {
-
-            method:'POST',
-
-            headers:{
-              'Content-Type':
-                'application/json'
-            },
-
-            body:JSON.stringify({
-
-              customer_name:
-                name,
-
-              customer_phone:
-                phone,
-
-              service_type:
-                selectedServiceType,
-
-              service_name:
-                selectedServiceName,
-
-              details:
-                details,
-
-              attachments:
-                Array.from(
-                  files || []
-                ).map(
-                  file => file.name
-                )
-
-            })
-
-          }
-        );
+        await AarafIntake.submit('/api/create-service-request', {
+        customer_name:name, customer_phone:phone, service_type:selectedServiceType,
+        service_name:selectedServiceName, details:details
+      }, files, submitButton);
 
 
       const data =
@@ -3444,21 +3418,7 @@ document.getElementById(
 
 
       pushTrackingEvent(
-        'service_request_submitted'
-      );
-
-
-      try{
-
-        localStorage.setItem(
-          'araf_user',
-          JSON.stringify({
-            full_name:name,
-            phone:phone
-          })
-        );
-
-      }catch(error){}
+        'service_request_submitted', data.request.id);
 
 
       document.getElementById(

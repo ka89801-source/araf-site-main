@@ -15,193 +15,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet">
 
-  <style>
-    *{box-sizing:border-box;margin:0;padding:0}
-
-    :root{
-      --nv:#1B3A4B;
-      --nvl:#234D63;
-      --tl:#3D7B8A;
-      --gd:#C9A96E;
-      --gdl:#D9BF8E;
-      --bg:#FAFAF7;
-      --cd:#FFFFFF;
-      --t1:#1B2B36;
-      --t2:#4A6070;
-      --tm:#8A9DAB;
-      --bd:rgba(27,58,75,.08);
-    }
-
-    body{
-      font-family:'Tajawal',sans-serif;
-      background:var(--bg);
-      color:var(--t1);
-      line-height:2;
-      min-height:100vh;
-    }
-
-    body::before{
-      content:'';
-      position:fixed;
-      inset:0;
-      background:
-        radial-gradient(ellipse 60% 50% at 12% 6%,rgba(201,169,110,.08) 0%,transparent 60%),
-        radial-gradient(ellipse 50% 45% at 88% 90%,rgba(61,123,138,.06) 0%,transparent 60%);
-      pointer-events:none;
-      z-index:0;
-    }
-
-    body::after{
-      content:'';
-      position:fixed;
-      inset:0;
-      background-image:
-        linear-gradient(rgba(27,58,75,.018) 1px,transparent 1px),
-        linear-gradient(90deg,rgba(27,58,75,.018) 1px,transparent 1px);
-      background-size:56px 56px;
-      pointer-events:none;
-      z-index:0;
-    }
-
-    .terms-page{
-      position:relative;
-      z-index:1;
-      max-width:980px;
-      margin:0 auto;
-      padding:32px 18px 60px;
-    }
-
-    .terms-top{
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:14px;
-      margin-bottom:24px;
-      flex-wrap:wrap;
-    }
-
-    .brand{
-      display:flex;
-      align-items:center;
-      gap:12px;
-      text-decoration:none;
-    }
-
-    .brand img{
-      width:44px;
-      height:44px;
-      object-fit:contain;
-      border-radius:12px;
-      background:#fff;
-      border:1px solid var(--bd);
-      box-shadow:0 4px 14px rgba(27,58,75,.08);
-      padding:4px;
-    }
-
-    .brand-name{
-      font-family:'Cairo',sans-serif;
-      font-size:16px;
-      font-weight:900;
-      color:var(--nv);
-      line-height:1.2;
-    }
-
-    .brand-sub{
-      display:block;
-      color:var(--gd);
-      font-size:10px;
-      font-weight:800;
-      letter-spacing:1.6px;
-      margin-top:2px;
-      text-transform:uppercase;
-    }
-
-    .back-link{
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      padding:10px 16px;
-      border-radius:12px;
-      background:#fff;
-      border:1px solid var(--bd);
-      color:var(--nv);
-      text-decoration:none;
-      font-size:13px;
-      font-weight:800;
-      box-shadow:0 4px 14px rgba(27,58,75,.05);
-    }
-
-    .terms-card{
-      background:rgba(255,255,255,.95);
-      border:1px solid var(--bd);
-      border-radius:28px;
-      padding:34px 30px;
-      box-shadow:0 18px 50px rgba(27,58,75,.10);
-    }
-
-    .terms-badge{
-      display:inline-flex;
-      padding:6px 14px;
-      border-radius:999px;
-      background:rgba(201,169,110,.10);
-      border:1px solid rgba(201,169,110,.18);
-      color:var(--gd);
-      font-size:12px;
-      font-weight:800;
-      margin-bottom:12px;
-    }
-
-    h1{
-      font-family:'Cairo',sans-serif;
-      color:var(--nv);
-      font-size:32px;
-      line-height:1.5;
-      margin-bottom:14px;
-      font-weight:900;
-    }
-
-    h2{
-      font-family:'Cairo',sans-serif;
-      color:var(--nv);
-      font-size:20px;
-      margin-top:28px;
-      margin-bottom:8px;
-      font-weight:900;
-    }
-
-    p{
-      color:var(--t2);
-      font-size:15px;
-      margin-bottom:8px;
-    }
-
-    .last-update{
-      margin-top:30px;
-      padding-top:18px;
-      border-top:1px solid rgba(27,58,75,.08);
-      color:var(--tm);
-      font-size:13px;
-    }
-
-    @media(max-width:600px){
-      .terms-card{
-        padding:26px 20px;
-        border-radius:24px;
-      }
-
-      h1{
-        font-size:25px;
-      }
-
-      h2{
-        font-size:18px;
-      }
-
-      p{
-        font-size:14px;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="legal-pages.css">
+<link rel="stylesheet" href="whatsapp.css">
+<script defer src="whatsapp.js"></script>
 </head>
 
 <body>
@@ -213,15 +29,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <main class="terms-page">
 
     <div class="terms-top">
-      <a href="index.html" class="brand">
+      <a href="home.html" class="brand">
         <img src="logo.png" alt="شعار أعراف">
         <div>
           <div class="brand-name">أعراف</div>
-          <span class="brand-sub">LEGAL OS</span>
+          <span class="brand-sub">للخدمات القانونية</span>
         </div>
       </a>
 
-      <a href="index.html" class="back-link">العودة للرئيسية</a>
+      <a href="home.html" class="back-link">العودة للرئيسية</a>
     </div>
 
     <section class="terms-card">
@@ -243,19 +59,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </p>
 
       <h2>ثالثًا: المساعد القانوني الذكي</h2>
-      <p>
-        يقر المستخدم بأن المساعد القانوني الذكي هو أداة معلوماتية تعتمد على معالجة السؤال والبحث في المصادر المتاحة، ولا يُعد بديلًا عن مراجعة محامٍ مرخص أو مستشار قانوني مختص، ولا تتحمل المنصة مسؤولية أي قرار يتخذه المستخدم بناءً على مخرجات الأداة دون الرجوع إلى مختص.
-      </p>
+      <p>يقدم المساعد معلومات وتحليلًا آليًا بناءً على الوقائع التي توردها والمصادر المتاحة له. قد يخطئ في فهم الوقائع أو في تحديد النص النافذ أو تطبيقه. لا تعني مطابقة مقتطف من مصدر صحة الاستنتاج أو ضمان النتيجة. راجع مختصًا قبل اتخاذ إجراء يؤثر في حقوقك أو مواعيدك. ولا يؤدي استخدام المساعد إلى توكيل محامٍ أو رفع دعوى أو إيقاف مهلة نظامية.</p>
 
       <h2>رابعًا: طلب الخدمات المباشرة</h2>
-      <p>
-        يلتزم العميل عند طلب أي خدمة بتزويد المنصة ببيانات صحيحة وكاملة، بما في ذلك الاسم ورقم الجوال ووصف الطلب والمرفقات اللازمة. ويجوز طلب معلومات أو مستندات إضافية متى كان ذلك لازمًا لفهم الطلب أو مراجعته أو إسناده إلى المحامي أو المختص المناسب أو استكمال تنفيذه.
-      </p>
+      <p>أدخل اسمك ورقم جوالك ووصف طلبك، وأرفق ما يلزم من مستندات. تؤكد رسالة الاستلام تسجيل الطلب فقط. يتواصل معك الفريق للتحقق من التفاصيل والاتفاق على الخدمة ونطاقها وأتعابها. إذا اخترت «لدي مشكلة قانونية»، يساعدك الفريق في تحديد الخدمة المناسبة ويبلغك بتكلفتها قبل البدء. ولا ينعقد التوكيل بمجرد إرسال الطلب.</p>
 
       <h2>خامسًا: الأسعار والدفع</h2>
-      <p>
-        تكون أسعار الخدمات كما هي موضحة في المنصة وقت تقديم الطلب، وقد تختلف بحسب طبيعة الخدمة أو نطاقها أو درجة تعقيدها أو المستندات المرتبطة بها. وبعد إرسال الطلب، يتم التواصل مع العميل عند الحاجة لتأكيد التفاصيل وتزويده بآلية السداد المناسبة، ولا يبدأ تنفيذ الخدمة المدفوعة إلا بعد إتمام السداد أو الاتفاق على آلية السداد، ما لم تنص المنصة على خلاف ذلك.
-      </p>
+      <p>يعرض الموقع سعر الخدمة المحددة، وتُوضّح لك تكلفة الطلبات التي تحتاج إلى تسعير خاص قبل اعتمادها. نبيّن لك إجمالي المبلغ وأي رسوم أو ضرائب تنطبق عليه وآلية السداد قبل الاتفاق. يسري الدفع بعد الإنجاز على الخدمات المشمولة به. وإذا تغير نطاق العمل، تُعرض عليك التكلفة المعدّلة للموافقة عليها قبل تنفيذ الإضافات.</p>
 
       <h2>سادسًا: المواعيد والتنفيذ</h2>
       <p>
@@ -268,9 +78,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </p>
 
       <h2>ثامنًا: السرية وحماية البيانات</h2>
-      <p>
-        تلتزم منصة أعراف بالتعامل مع بيانات العملاء ومرفقاتهم بسرية ومهنية، ولا تستخدم البيانات إلا للأغراض المرتبطة بإدارة الطلب أو تقديم الخدمة أو تحسين تجربة المنصة أو التواصل مع العميل أو الوفاء بالمتطلبات النظامية. ويجوز إتاحة البيانات والمستندات للمحامي أو المختص المسند إليه الطلب بالقدر اللازم لمراجعته وتنفيذ الخدمة. ويخضع التعامل مع البيانات الشخصية لسياسة الخصوصية المنشورة في المنصة.
-      </p>
+      <p>تُعامل بياناتك ومستنداتك بسرية، ويُتاح للمختص المكلّف بطلبك ما يحتاجه لتنفيذ العمل. توضّح <a href="privacy.html">سياسة الخصوصية</a> البيانات التي نجمعها وأغراض معالجتها وحقوقك وكيفية ممارستها.</p>
 
       <h2>تاسعًا: المرفقات والمستندات</h2>
       <p>
@@ -283,9 +91,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </p>
 
       <h2>الحادي عشر: الإلغاء والاسترداد</h2>
-      <p>
-        تخضع طلبات الإلغاء أو الاسترداد لطبيعة الخدمة ومرحلة تنفيذها. فإذا بدأت مراجعة الطلب أو إسناده أو بدأ المحامي أو المختص في دراسة المستندات أو إعداد المخرجات أو تقديم الخدمة، فقد لا يكون المبلغ قابلًا للاسترداد كليًا أو جزئيًا. ويجوز للمنصة دراسة كل حالة على حدة وفقًا لظروفها ونطاق العمل الذي تم تنفيذه.
-      </p>
+      <p>لطلب الإلغاء أو الاسترداد، تواصل معنا موضحًا رقم الطلب. يراجع الفريق ما نُفّذ وما استفدت منه، ويبيّن لك المبلغ المستحق وأسباب احتسابه وفق الاتفاق والأنظمة المطبقة. لا يُعد تسجيل الطلب أو إسناده وحده تنفيذًا للخدمة. ولا يُخل أي بند بحقوق المستهلك المقررة نظامًا.</p>
 
       <h2>الثاني عشر: الملكية الفكرية</h2>
       <p>
@@ -308,12 +114,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </p>
 
       <h2>السادس عشر: التواصل</h2>
-      <p>
-        لأي استفسار أو شكوى أو طلب دعم فني، يمكن للمستخدم التواصل مع أعراف من خلال قنوات التواصل أو نموذج الدعم الفني المتاح في المنصة.
-      </p>
+      <p>يمكنك مراسلتنا عبر <a href="services.html#support">الدعم الفني</a> أو <a href="https://wa.me/966536448868">واتساب أعراف</a>. منصة أعراف للخدمات القانونية، سجل تجاري رقم 5855375876، أبها، المملكة العربية السعودية.</p>
 
       <div class="last-update">
-        آخر تحديث: 30 أغسطس 2026
+        آخر تحديث: 23 ديسمبر 2026
       </div>
     </section>
   </main>

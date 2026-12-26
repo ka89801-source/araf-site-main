@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/platform",
-      "destination": "/splash.html"
+      "destination": "/index.html"
     }
   ],
   "headers": [

@@ -126,7 +126,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       font-size:10px;
       font-weight:500;
       color:var(--gdl);
-      letter-spacing:1px;
+      letter-spacing:normal;word-spacing:normal;
       display:block;
     }
 
@@ -248,6 +248,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   left:0;
 
   width:290px;
+  max-height:calc(100dvh - 108px);
+  overflow-y:auto;
 
   padding:9px;
 
@@ -288,7 +290,15 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 /* روابط القائمة */
 
-.wl-pages-dropdown a{
+.wl-pages-dropdown button{
+  width:100%;
+  background:transparent;
+  border:0;
+  line-height:inherit;
+  cursor:pointer;
+}
+
+.wl-pages-dropdown :is(a,button){
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -311,12 +321,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     color .2s ease;
 }
 
-.wl-pages-dropdown a:hover{
+.wl-pages-dropdown :is(a,button):hover{
   background:rgba(201,169,110,.09);
   color:var(--nvd);
 }
 
-.wl-pages-dropdown a svg{
+.wl-pages-dropdown :is(a,button) svg{
   width:15px;
   height:15px;
 
@@ -560,6 +570,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       transition:transform .3s var(--ease),box-shadow .3s var(--ease),background .3s var(--ease),border-color .3s var(--ease);
     }
 
+    .wl-hero-actions button.wl-btn{line-height:inherit;touch-action:manipulation}
+    .wl-hero-actions.wl-reveal{transform:none}
+    #lawyers-title{text-wrap:balance}
+    #lawyers-title em{white-space:nowrap}
     .wl-btn svg{width:17px;height:17px;transition:transform .3s var(--ease)}
     .wl-btn:hover svg{transform:translateX(-4px)}
 
@@ -736,7 +750,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       gap:10px;
       font-size:13px;
       font-weight:700;
-      letter-spacing:1px;
+      letter-spacing:normal;
+      word-spacing:normal;
       color:var(--gdd);
       margin-bottom:16px;
     }
@@ -763,6 +778,94 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       font-size:16px;
       color:var(--t2);
       font-weight:400;
+    }
+
+    /* فريق المحامين */
+    /* لا نعرض الترويسة أولًا إذا وصل رابط الفريق على دفعات. */
+    html.team-parsing{background:var(--bg)}
+    html.team-parsing body{opacity:0}
+    .team-entry .wl-team[hidden]{display:block;min-height:clamp(350px,24vw + 235px,450px)}
+    .team-entry .wl-team[hidden] .wl-section-desc{visibility:hidden}
+    .wl-team{
+      scroll-margin-top:clamp(0px,50vh - 210px,320px);
+      padding-top:clamp(38px,5vw,72px);
+      --portrait-width:clamp(128px,38vw,174px);
+      --portrait-gap:clamp(12px,2vw,28px);
+    }
+    .wl-team .wl-section-head{margin-bottom:26px}
+    .wl-team .wl-section-title{margin-bottom:6px;font-size:clamp(22px,3vw,34px)}
+    .wl-team .wl-section-title em{color:var(--gdd);font-style:normal}
+    .wl-team-window{
+      overflow:hidden;
+      margin-inline:auto;
+      direction:rtl;
+      touch-action:pan-y pinch-zoom;
+      user-select:none;
+      -webkit-user-select:none;
+      cursor:grab;
+      mask-image:linear-gradient(to right,transparent,#000 18px,#000 calc(100% - 18px),transparent);
+    }
+    .wl-team-window:active{cursor:grabbing}
+    .wl-team-track,.wl-team-list{display:flex}
+    .wl-team-list{
+      flex:none;
+      gap:var(--portrait-gap);
+      padding-inline-end:var(--portrait-gap);
+      list-style:none;
+    }
+    .wl-team-list li{
+      width:var(--portrait-width);
+      text-align:center;
+      font:700 clamp(14px,1.5vw,16px)/1.6 'Tajawal',sans-serif;
+      color:var(--nv);
+      overflow-wrap:anywhere;
+      text-wrap:balance;
+    }
+    .wl-team-role{
+      display:block;
+      color:var(--t2);
+      font-size:clamp(13px,1.3vw,14px);
+      font-weight:500;
+    }
+    .wl-team-list img{
+      display:block;
+      width:88%;
+      height:auto;
+      aspect-ratio:1;
+      margin:5px auto 14px;
+      object-fit:cover;
+      object-position:center 32%;
+      border-radius:50%;
+      background:var(--cd);
+      outline:1px solid var(--line-gold);
+      outline-offset:4px;
+      pointer-events:none;
+    }
+    .wl-team-controls:not([hidden]){
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      gap:8px;
+      margin-top:16px;
+    }
+    .wl-team-controls::before,.wl-team-controls::after{
+      content:"";height:1px;width:54px;background:var(--line-gold);margin-inline:6px;
+    }
+    .wl-team-controls button{
+      display:grid;place-items:center;
+      width:44px;height:44px;
+      background:transparent;color:var(--nv);border:0;border-radius:50%;cursor:pointer;
+    }
+    .wl-team-controls button:hover{background:var(--cd)}
+    .wl-team-controls button:focus-visible{outline:2px solid var(--gdd);outline-offset:2px}
+    .wl-team-controls .wl-team-toggle{background:var(--nv);color:var(--gdl)}
+    .wl-team-controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .wl-team-single .wl-team-window{cursor:default;mask-image:none}
+    .wl-team-single .wl-team-track{justify-content:center}
+    .wl-team-single .wl-team-list{padding:0}
+    @media(max-width:720px){
+      .wl-team .wl-section-desc{font-size:14px;text-wrap:balance}
+      .wl-team .wl-section-head{margin-bottom:18px}
     }
 
     /* ====================================================
@@ -1279,6 +1382,43 @@ appearance:none;
     }
 
     .wl-ai-btn{flex-shrink:0}
+
+    .support-section{padding-bottom:clamp(56px,7vw,88px)}
+    .support-strip{
+      background:radial-gradient(500px 260px at 90% -10%,rgba(201,169,110,.16),transparent 60%),
+                 linear-gradient(160deg,var(--nvd),var(--nv));
+      border-radius:24px;
+      padding:38px 42px;
+      color:#fff;
+      display:flex;
+      align-items:center;
+      gap:28px;
+    }
+    .support-icon{
+      width:66px;height:66px;flex-shrink:0;
+      border-radius:20px;
+      border:1px solid rgba(217,191,142,.35);
+      background:rgba(217,191,142,.08);
+      display:grid;place-items:center;
+    }
+    .support-icon svg{width:30px;height:30px;color:var(--gdl);stroke-width:1.5}
+    .support-content{flex:1}
+    .support-title{font:800 20px/1.75 'Cairo',sans-serif;margin-bottom:5px}
+    .support-desc{font-size:14px;font-weight:300;color:rgba(255,255,255,.75);line-height:1.9}
+    .support-btn.wl-btn{flex-shrink:0;padding:15px 30px;font-size:14.5px}
+    @media(max-width:800px){
+      .support-strip{flex-direction:column;text-align:center;padding:32px 24px;gap:18px}
+      .support-btn{width:100%}
+    }
+    #supportModal{margin:auto;width:calc(100% - 24px);border:0;overscroll-behavior:contain}
+    #supportModal::backdrop{background:rgba(10,30,40,.55)}
+    body:has(#supportModal[open]){overflow:hidden}
+    #supportModal[open] ~ .araf-whatsapp{display:none}
+    #supportForm fieldset{min-width:0;border:0}
+    #supportForm .home-order-submit{width:100%;margin-top:16px}
+    #supportMsg{font-weight:600;color:#166534}
+    #supportMsg.error{color:#B91C1C;margin-top:12px}
+    @media(prefers-reduced-motion:reduce){#supportModal{animation:none}}
 
     /* ====================================================
        11) CTA الختامي
@@ -2001,6 +2141,14 @@ appearance:none;
   padding:22px 24px;
 }
 
+.home-order-service[hidden], .home-order-price[hidden]{
+  display:none;
+}
+
+.home-order-price[hidden] + .home-order-submit{
+  margin-inline-start:auto;
+}
+
 .home-order-service{
   display:inline-flex;
   align-items:center;
@@ -2322,225 +2470,27 @@ appearance:none;
     width:100%;
   }
 }  
-  /* ====================================================
-   واتساب عائم
-==================================================== */
-
-.araf-whatsapp{
-  position:fixed;
-  right:24px;
-  bottom:24px;
-  z-index:950;
-
-  display:flex;
-  align-items:center;
-  gap:10px;
-
-  direction:rtl;
-
-  text-decoration:none;
-
-  -webkit-tap-highlight-color:transparent;
-  touch-action:manipulation;
-}
-
-
-/* زر واتساب */
-
-.araf-whatsapp-btn{
-  position:relative;
-
-  width:60px;
-  height:60px;
-
-  flex:0 0 60px;
-
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  border-radius:50%;
-
-  background:#25D366;
-
-  box-shadow:
-    0 8px 24px rgba(20,80,50,.25),
-    0 2px 8px rgba(0,0,0,.12);
-
-  transition:
-    transform .25s ease,
-    box-shadow .25s ease;
-}
-
-
-/* نبضة هادئة */
-
-.araf-whatsapp-btn::before{
-  content:"";
-
-  position:absolute;
-  inset:-6px;
-
-  border-radius:50%;
-
-  border:1px solid rgba(37,211,102,.38);
-
-  animation:arafWhatsPulse 2.4s ease-out infinite;
-
-  pointer-events:none;
-}
-
-
-.araf-whatsapp:hover .araf-whatsapp-btn{
-  transform:translateY(-2px);
-
-  box-shadow:
-    0 12px 30px rgba(20,80,50,.30),
-    0 3px 10px rgba(0,0,0,.14);
-}
-
-
-.araf-whatsapp-btn svg{
-  width:31px;
-  height:31px;
-
-  fill:#fff;
-
-  position:relative;
-  z-index:2;
-}
-
-
-@keyframes arafWhatsPulse{
-
-  0%{
-    transform:scale(.9);
-    opacity:.7;
-  }
-
-  70%{
-    transform:scale(1.18);
-    opacity:0;
-  }
-
-  100%{
-    transform:scale(1.18);
-    opacity:0;
-  }
-}
-
-
-/* الرسالة الصغيرة */
-
-.araf-whatsapp-hint{
-  position:absolute;
-
-  right:72px;
-  bottom:7px;
-
-  width:max-content;
-  max-width:230px;
-
-  padding:10px 14px;
-
-  border-radius:13px;
-
-  background:#fff;
-
-  border:1px solid rgba(27,58,75,.10);
-
-  box-shadow:
-    0 10px 30px rgba(10,30,40,.13);
-
-  color:var(--nv);
-
-  font-family:'Tajawal',sans-serif;
-  font-size:13px;
-  font-weight:700;
-
-  line-height:1.6;
-
-  opacity:0;
-  visibility:hidden;
-
-  transform:translateX(6px);
-
-  transition:
-    opacity .25s ease,
-    transform .25s ease,
-    visibility .25s ease;
-
-  pointer-events:none;
-}
-
-
-/* السهم الصغير */
-
-.araf-whatsapp-hint::after{
-  content:"";
-
-  position:absolute;
-  right:-6px;
-  bottom:15px;
-
-  width:11px;
-  height:11px;
-
-  background:#fff;
-
-  border-top:1px solid rgba(27,58,75,.10);
-  border-right:1px solid rgba(27,58,75,.10);
-
-  transform:rotate(45deg);
-}
-
-
-/* إظهار الرسالة */
-
-.araf-whatsapp.show-hint .araf-whatsapp-hint,
-.araf-whatsapp:hover .araf-whatsapp-hint{
-  opacity:1;
-  visibility:visible;
-  transform:translateX(0);
-}
-
-
-/* الجوال */
-
-@media(max-width:600px){
-
-  .araf-whatsapp{
-    right:16px;
-
-    bottom:
-      calc(
-        16px + env(safe-area-inset-bottom)
-      );
-  }
-
-  .araf-whatsapp-btn{
-    width:56px;
-    height:56px;
-    flex-basis:56px;
-  }
-
-  .araf-whatsapp-btn svg{
-    width:29px;
-    height:29px;
-  }
-
-  .araf-whatsapp-hint{
-    right:67px;
-    bottom:6px;
-
-    max-width:190px;
-
-    padding:9px 12px;
-
-    font-size:12.5px;
-  }
-}  
   </style>
+<script src="service-prices.js"></script>
+<script defer src="intake-fields.js"></script>
+<script defer src="intake-client.js"></script>
+<script>
+  // Keep the first tap if the form is still arriving in the HTML response.
+  let problemRequested = false;
+  let requestProblemOrder = () => { problemRequested = true; };
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  if (location.hash === '#lawyers') {
+    document.documentElement.classList.add('team-parsing');
+    // Also restore visibility if the HTML response ends before the positioning script.
+    document.addEventListener('readystatechange', () => {
+      document.documentElement.classList.remove('team-parsing');
+    }, {once:true});
+  }
+</script>
+<link rel="modulepreload" href="lawyers/carousel.js">
+<script type="module" id="team-roster" src="lawyers/roster.js"></script>
+<link rel="stylesheet" href="whatsapp.css">
+<script defer src="whatsapp.js" data-hint></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -2553,7 +2503,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     <header class="wl-navbar">
       <div class="wl-container wl-navbar-inner">
-        <a href="index.html" class="wl-brand">
+        <a href="home.html" class="wl-brand">
           <span class="wl-brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
           <span>
             <span class="wl-brand-name">أعراف</span>
@@ -2761,6 +2711,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </a>
 
 
+      <button type="button" data-open-support aria-haspopup="dialog" aria-controls="supportModal">
+        <span>التواصل مع الدعم الفني</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>
+          <path d="M8 9h8M8 13h5"/>
+        </svg>
+      </button>
+
       <div class="wl-menu-divider"></div>
 
 
@@ -2846,11 +2804,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="wl-hero-actions wl-reveal wl-d3">
           <a href="choose-service.html" class="wl-btn wl-btn-gold">
             <span>ابدأ بطلب خدمتك الآن</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 12H5M12 19l-7-7 7-7"/>
-            </svg>
           </a>
-          <a href="#services" class="wl-btn wl-btn-outline-light">استعرض الخدمات</a>
+          <a href="all-services.html" class="wl-btn wl-btn-outline-light">استعرض الخدمات</a>
+          <button type="button" id="legalProblemButton" onclick="requestProblemOrder()" class="wl-btn wl-btn-outline-light" aria-haspopup="dialog" aria-controls="homeOrderModal">لدي مشكلة قانونية</button>
         </div>
 
         <div class="wl-hero-trust wl-reveal wl-d4">
@@ -2932,6 +2888,30 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </div>
 
+  <section class="wl-team" id="lawyers" aria-labelledby="lawyers-title" hidden>
+    <div class="wl-container">
+      <div class="wl-section-head">
+        <h2 class="wl-section-title" id="lawyers-title">نخبة من المحامين والمستشارين <em>في خدمتك</em></h2>
+        <p class="wl-section-desc">فريق قانوني متخصص، يعمل على تقديم خدماتك القانونية بعناية واحترافية.</p>
+      </div>
+      <div class="wl-team-window" id="lawyers-window">
+        <div class="wl-team-track">
+          <ul class="wl-team-list"></ul>
+        </div>
+      </div>
+      <div class="wl-team-controls" role="group" aria-label="التحكم في عرض المحامين" hidden>
+        <button type="button" aria-controls="lawyers-window" aria-label="السابق" data-step="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="wl-team-toggle" aria-controls="lawyers-window" aria-label="إيقاف الحركة">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button type="button" aria-controls="lawyers-window" aria-label="التالي" data-step="1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
   <!-- ================= الخدمات الأكثر طلباً ================= -->
   <section class="wl-section" id="services">
     <div class="wl-container">
@@ -3023,7 +3003,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
 
       <div class="wl-services-more wl-reveal">
-        <a href="services.html" class="wl-link-more">
+        <a href="all-services.html" class="wl-link-more">
           <span>استعرض جميع الخدمات</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
         </a>
@@ -3254,7 +3234,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <p class="wl-final-desc">أرسل طلبك الآن ليتم مراجعته وإسناده إلى المختص المناسب للبدء في خدمتك</p>
       <a href="choose-service.html" class="wl-btn wl-btn-navy">
         <span>ابدأ بطلب خدمتك الآن</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </a>
       <div class="wl-final-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3265,15 +3244,35 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   </section>
 
+<section class="support-section" id="support">
+  <div class="wl-container">
+    <div class="support-strip wl-reveal">
+      <div class="support-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>
+          <path d="M8 9h8M8 13h5"/>
+        </svg>
+      </div>
+      <div class="support-content">
+        <h2 class="support-title">هل واجهتك مشكلة أثناء الطلب؟</h2>
+        <div class="support-desc">إذا واجهت صعوبة في اختيار الخدمة أو إتمام الطلب، أرسل المشكلة لفريق الدعم الفني.</div>
+      </div>
+      <button class="support-btn wl-btn wl-btn-gold" data-open-support aria-haspopup="dialog" aria-controls="supportModal" type="button">
+        <span>تواصل مع الدعم الفني</span>
+      </button>
+    </div>
+  </div>
+</section>
+
   <!-- ================= طلب خدمة من الصفحة الرئيسية ================= -->
 
-<div class="home-order-modal" id="homeOrderModal">
+<div class="home-order-modal" id="homeOrderModal" role="dialog" aria-modal="true" aria-labelledby="homeOrderTitle">
 
   <div class="home-order-card">
 
     <div class="home-order-head">
 
-      <div class="home-order-title">
+      <div class="home-order-title" id="homeOrderTitle">
         طلب خدمة مباشرة
       </div>
 
@@ -3345,7 +3344,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </label>
 
             <textarea
-              id="homeDetails"
+              id="homeDetails" maxlength="3000" data-clarity-mask
               placeholder="اشرح طلبك القانوني باختصار، وأي تفاصيل تساعد على فهم احتياجك"
               required
             ></textarea>
@@ -3356,7 +3355,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="home-order-field full">
 
             <label for="homeAttachments">
-              مرفقات (اختياري)
+              مرفقات اختيارية · PDF أو DOCX أو JPG أو PNG · حتى ٣ ملفات ومجموع ٢ ميغابايت، تُرسل إلى فريق أعراف عبر البريد الإلكتروني.
             </label>
 
             <input
@@ -3468,13 +3467,41 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 
 </div>
+
+<dialog id="supportModal" class="home-order-card" aria-labelledby="supportTitle">
+  <div class="home-order-head">
+    <h2 class="home-order-title" id="supportTitle">تواصل مع الدعم الفني</h2>
+    <button class="home-order-close" type="button" aria-label="إغلاق النافذة">×</button>
+  </div>
+  <form class="home-order-body" id="supportForm">
+    <fieldset>
+      <div class="home-order-grid">
+        <div class="home-order-field">
+          <label for="supportName">الاسم</label>
+          <input id="supportName" name="name" autocomplete="name" maxlength="120" required placeholder="اكتب اسمك" data-clarity-mask>
+        </div>
+        <div class="home-order-field">
+          <label for="supportPhone">رقم الجوال</label>
+          <input id="supportPhone" name="phone" type="tel" dir="ltr" autocomplete="tel" maxlength="64" required placeholder="05xxxxxxxx" data-clarity-mask>
+        </div>
+        <div class="home-order-field full">
+          <label for="supportProblem">وصف المشكلة</label>
+          <textarea id="supportProblem" name="problem" maxlength="2000" required placeholder="اشرح المشكلة التي واجهتك بوضوح" data-clarity-mask></textarea>
+        </div>
+      </div>
+      <button class="home-order-submit" type="submit" id="supportSubmit">إرسال المشكلة</button>
+    </fieldset>
+    <p id="supportMsg" role="status"></p>
+  </form>
+</dialog>
+
   <!-- ================= الفوتر ================= -->
   <footer class="wl-footer">
     <div class="wl-container">
       <div class="wl-footer-grid">
 
         <div>
-          <a href="index.html" class="wl-brand">
+          <a href="home.html" class="wl-brand">
             <span class="wl-brand-mark"><img src="logo.png" alt="شعار أعراف"></span>
             <span>
               <span class="wl-brand-name">أعراف</span>
@@ -3537,90 +3564,29 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
     </div>
   </footer>
- <!-- ================= واتساب العائم ================= -->
-
-<a
-  href="https://wa.me/966536448868?text=%D9%85%D8%B1%D8%AD%D8%A8%D9%8B%D8%A7%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A9%20%D9%82%D8%A7%D9%86%D9%88%D9%86%D9%8A%D8%A9."
-  class="araf-whatsapp"
-  id="arafWhatsapp"
-  target="_blank"
-  rel="noopener noreferrer"
-  aria-label="تواصل مع أعراف عبر واتساب"
->
-
-  <span class="araf-whatsapp-hint">
-    تحتاج مساعدة؟ تواصل معنا على واتساب
-  </span>
-
-
-  <span class="araf-whatsapp-btn" aria-hidden="true">
-
-    <svg viewBox="0 0 32 32">
-
-      <path d="M16.04 3C9.44 3 4.08 8.36 4.08 14.96c0 2.1.55 4.16 1.59 5.97L4 27.04l6.26-1.64a11.9 11.9 0 0 0 5.77 1.47h.01c6.6 0 11.96-5.36 11.96-11.96C28 8.36 22.64 3 16.04 3zm0 21.86h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.71.97.99-3.61-.23-.37a9.88 9.88 0 1 1 8.35 4.6zm5.42-7.39c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35z"/>
-
-    </svg>
-
-  </span>
-
-</a> 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-  /* عند تحديث الصفحة ابدأ دائمًا من الأعلى */
-if ('scrollRestoration' in history) {
-  history.scrollRestoration = 'manual';
+// Resolve the fragment during parsing, before deferred scripts or images finish.
+if (location.hash === '#lawyers') {
+  const root = document.documentElement;
+  const team = document.getElementById('lawyers');
+  const roster = document.getElementById('team-roster');
+  root.classList.replace('team-parsing', 'team-entry');
+  team.scrollIntoView({block:'start', behavior:'instant'});
+  const finishEntry = () => {
+    root.classList.remove('team-entry');
+    if (team.hidden && location.hash === '#lawyers') window.scrollTo({top:0, behavior:'instant'});
+  };
+  roster.addEventListener('load', finishEntry, {once:true});
+  roster.addEventListener('error', finishEntry, {once:true});
 }
 
-window.addEventListener('beforeunload', function(){
-  window.scrollTo(0, 0);
-});
-
-window.addEventListener('pageshow', function(){
-  requestAnimationFrame(function(){
-    window.scrollTo(0, 0);
-  });
-});
-    const ARAF_SUPABASE_URL = 'https://yuoforvbxpwislmdrvvb.supabase.co';
+const ARAF_SUPABASE_URL = 'https://yuoforvbxpwislmdrvvb.supabase.co';
 const ARAF_SUPABASE_KEY = 'sb_publishable_tyyiEKXaSDaUKN_HCLkBGg_vZTYMwki';
 
-const arafSupabase = window.supabase.createClient(
-  ARAF_SUPABASE_URL,
-  ARAF_SUPABASE_KEY
-);
+let arafSupabase;
     // السنة الحالية
     document.getElementById('wl-year').textContent = new Date().getFullYear();
-/* ================= واتساب العائم ================= */
-
-(function(){
-
-  const whatsapp =
-    document.getElementById('arafWhatsapp');
-
-  if(!whatsapp) return;
-
-
-  /*
-    تظهر الرسالة بعد فتح الصفحة بقليل
-    حتى لا تنافس محتوى الصفحة فوراً
-  */
-  setTimeout(function(){
-
-    whatsapp.classList.add('show-hint');
-
-  },1200);
-
-
-  /*
-    ثم تختفي تلقائياً
-    وتبقى الأيقونة وحدها
-  */
-  setTimeout(function(){
-
-    whatsapp.classList.remove('show-hint');
-
-  },6000);
-
-})();
     // أنميشن الظهور عند التمرير
     (function(){
       const els = document.querySelectorAll('.wl-reveal');
@@ -3645,31 +3611,39 @@ const arafSupabase = window.supabase.createClient(
     /* ================= طلب الخدمة من الصفحة الرئيسية ================= */
 
 let homeSelectedServiceName = '';
-let homeSelectedServicePrice = '';
 
+const problemService = 'لدي مشكلة قانونية';
+const problemButton = document.getElementById('legalProblemButton');
+const homeDetails = document.getElementById('homeDetails');
+const directPlaceholder = homeDetails.placeholder;
+let problemDraft = '';
+let problemInteractionTracked = false;
+const homeOrderTrustText = document.querySelector('.home-order-trust-text');
+const directOrderTrustText = homeOrderTrustText.textContent.trim();
 const HOME_SERVICE_TRACKING = {
+  [problemService]: { id: 'legal_problem' },
   'استشارة قانونية': {
     id: 'legal_consultation',
-    value: 100
+    value: aarafServicePrices['استشارة قانونية']
   },
 
   'مراجعة عقد': {
     id: 'contract_review',
-    value: 150
+    value: aarafServicePrices['مراجعة عقد']
   },
 
   'إعداد مذكرة قانونية': {
     id: 'legal_memo',
-    value: 300
+    value: aarafServicePrices['إعداد مذكرة قانونية']
   },
 
   'صياغة عقد': {
     id: 'contract_drafting',
-    value: 450
+    value: aarafServicePrices['صياغة عقد']
   }
 };
 
-function pushHomeTrackingEvent(eventName, serviceName){
+function pushHomeTrackingEvent(eventName, serviceName, receipt){
 
   const service = HOME_SERVICE_TRACKING[serviceName];
 
@@ -3677,22 +3651,47 @@ function pushHomeTrackingEvent(eventName, serviceName){
     return;
   }
 
-  window.dataLayer = window.dataLayer || [];
-
-  window.dataLayer.push({
+  const event = {
     event: eventName,
     service_id: service.id,
     service_name: serviceName,
-    service_value: service.value,
-    currency: 'SAR'
-  });
+    service_value: service.value ?? null,
+    currency: service.value == null ? null : 'SAR'
+  };
+  try {
+    if (receipt) AarafIntake.track(receipt,event);
+    else (window.dataLayer ||= []).push(event);
+  } catch {
+    // Analytics must never block opening or completing an order.
+  }
 }
 
+
+// Only the event and service identifiers go to analytics. Keep the draft in the page.
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
+      pushHomeTrackingEvent('legal_problem_view', problemService);
+      observer.disconnect();
+    }
+  }, {threshold: 0.5});
+  observer.observe(problemButton);
+}
+requestProblemOrder = () => {
+  if (document.getElementById('homeOrderModal').classList.contains('show')) return;
+  openHomeOrder(problemService, null);
+};
+if (problemRequested) requestProblemOrder();
+homeDetails.addEventListener('input', () => {
+  if (homeSelectedServiceName === problemService && !problemInteractionTracked) {
+    problemInteractionTracked = true;
+    pushHomeTrackingEvent('legal_problem_interaction', problemService);
+  }
+});
 
 function openHomeOrder(serviceName, price){
 
   homeSelectedServiceName = serviceName;
-  homeSelectedServicePrice = price;
 
   const form =
     document.getElementById('homeOrderForm');
@@ -3729,26 +3728,45 @@ function openHomeOrder(serviceName, price){
     'الخدمة: ' + serviceName;
 
 
-  document.getElementById(
-    'homeSelectedPrice'
-  ).textContent =
-    price + ' ر.س';
-
-
-  document.getElementById(
-    'homeOrderModal'
-  ).classList.add('show');
+  const isProblem = serviceName === problemService;
+  document.getElementById('homeOrderTitle').textContent = isProblem ? 'لدي مشكلة قانونية' : 'طلب خدمة مباشرة';
+  const priceLabel = document.getElementById('homeSelectedPrice');
+  priceLabel.parentElement.hidden = isProblem;
+  priceLabel.textContent = isProblem ? '' : price + ' ر.س';
+  homeOrderTrustText.textContent = isProblem
+    ? 'سيراجع فريق أعراف وصفك ويتواصل معك لتحديد الخدمة المناسبة وإبلاغك بتكلفتها قبل البدء.'
+    : directOrderTrustText;
+  document.getElementById('homeSelectedService').hidden = isProblem;
+  const descriptionField = homeDetails.closest('.home-order-field');
+  descriptionField.querySelector('label').textContent = isProblem ? 'وصف المشكلة' : 'وصف الطلب';
+  homeDetails.placeholder = isProblem ? 'اشرح لنا مشكلتك القانونية...' : directPlaceholder;
+  if (isProblem) {
+    form.querySelector('.home-order-grid').prepend(descriptionField);
+    homeDetails.value = problemDraft;
+  } else {
+    document.getElementById('homeAttachments').closest('.home-order-field').before(descriptionField);
+  }
+  document.getElementById('homeOrderModal').classList.add('show');
+  document.querySelector('.home-order-card').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  if (isProblem) {
+    homeDetails.focus({preventScroll:true});
+    pushHomeTrackingEvent('legal_problem_start', problemService);
+  }
 
   pushHomeTrackingEvent(
     'service_form_open',
     homeSelectedServiceName
   );
-
-  document.body.style.overflow = 'hidden';
 }
 
 
 function closeHomeOrder(){
+  if (document.querySelector('#homeOrderForm [type=submit]').disabled) return;
+  if (homeSelectedServiceName === problemService) {
+    problemDraft = homeDetails.value;
+    problemButton.focus({preventScroll:true});
+  }
 
   document.getElementById(
     'homeOrderModal'
@@ -3763,6 +3781,7 @@ function showHomeOrderSuccess(){
   document.getElementById(
     'homeOrderSuccess'
   ).classList.add('show');
+  if (homeSelectedServiceName === problemService) document.querySelector('.home-success-btn').focus();
 
   document.body.style.overflow = 'hidden';
 }
@@ -3775,10 +3794,32 @@ function closeHomeOrderSuccess(){
   ).classList.remove('show');
 
   document.body.style.overflow = '';
+  if (homeSelectedServiceName === problemService) problemButton.focus({preventScroll:true});
 }
 
 
 /* الضغط على الخلفية يغلق النموذج */
+
+document.getElementById(
+  'homeOrderModal'
+).addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeHomeOrder();
+  if (event.key !== 'Tab' || homeSelectedServiceName !== problemService) return;
+  const controls = event.currentTarget.querySelectorAll('button:not(:disabled), input, textarea');
+  const first = controls[0], last = controls[controls.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+document.getElementById('homeOrderSuccess').addEventListener('keydown', event => {
+  if (homeSelectedServiceName !== problemService) return;
+  if (event.key === 'Tab') event.preventDefault();
+  if (event.key === 'Escape') closeHomeOrderSuccess();
+});
 
 document.getElementById(
   'homeOrderModal'
@@ -3855,6 +3896,8 @@ document.getElementById(
     submitBtn.textContent;
 
 
+  if (submitBtn.disabled) return;
+
   submitBtn.disabled = true;
   submitBtn.textContent =
     'جارٍ إرسال الطلب...';
@@ -3863,46 +3906,17 @@ document.getElementById(
   try{
 
     const response =
-      await fetch(
-        '/api/create-service-request',
-        {
-          method:'POST',
-
-          headers:{
-            'Content-Type':'application/json'
-          },
-
-          body:JSON.stringify({
-
-            customer_name:name,
-
-            customer_phone:phone,
-
-            service_type:
-              homeSelectedServiceName,
-
-            service_name:
-              homeSelectedServiceName,
-
-            details:details,
-
-            attachments:
-              Array.from(files || [])
-                .map(function(file){
-                  return file.name;
-                })
-
-          })
-
-        }
-      );
+      await AarafIntake.submit('/api/create-service-request', {
+        customer_name:name, customer_phone:phone, service_type:homeSelectedServiceName,
+        service_name:homeSelectedServiceName, details:details
+      }, files, submitBtn);
 
 
     const data =
       await response.json();
 
 
-    if(!response.ok || !data.success){
+    if(!response.ok || !data.success || !data.request?.id){
 
       throw new Error(
         data.error ||
@@ -3913,11 +3927,10 @@ document.getElementById(
 
 pushHomeTrackingEvent(
   'service_request_submitted',
-  homeSelectedServiceName
-);
+  homeSelectedServiceName, data.request.id);
     
     this.reset();
-
+    submitBtn.disabled = false;
     closeHomeOrder();
 
     showHomeOrderSuccess();
@@ -3959,7 +3972,12 @@ async function submitComment(){
 
   message.textContent = 'جاري الإرسال...';
 
-  const { error } = await arafSupabase
+  const button=document.querySelector('.wl-comment-submit');
+  if(button.disabled)return;
+  button.disabled=true;
+  try {
+    if(!arafSupabase)throw Error();
+    const { error } = await arafSupabase
     .from('customer_comments')
     .insert([
       {
@@ -3969,11 +3987,11 @@ async function submitComment(){
       }
     ]);
 
-  if(error){
-    console.error('Comment error:', error);
+    if(error)throw Error();
+  }catch{
     message.textContent = 'تعذر إرسال التعليق، حاول مرة أخرى.';
     return;
-  }
+  }finally{button.disabled=false;}
 
   nameInput.value = '';
   textInput.value = '';
@@ -3986,7 +4004,7 @@ async function loadComments(){
 
   const track = document.getElementById('commentsTrack');
 
-  if(!track) return;
+  if(!track || !arafSupabase) return;
 
   const { data, error } = await arafSupabase
     .from('customer_comments')
@@ -3996,7 +4014,7 @@ async function loadComments(){
     .limit(20);
 
   if(error){
-    console.error('Load comments error:', error);
+    console.warn('aaraf.comments.unavailable');
     return;
   }
 
@@ -4092,7 +4110,65 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 
 });
-document.addEventListener('DOMContentLoaded', loadComments);
+document.addEventListener('DOMContentLoaded', function(){
+  arafSupabase = window.supabase?.createClient(ARAF_SUPABASE_URL, ARAF_SUPABASE_KEY);
+  loadComments().catch(() => console.warn('aaraf.comments.unavailable'));
+});
+
+  /* الدعم الفني من البطاقة والقائمة */
+  const supportDialog = document.getElementById('supportModal');
+  const supportForm = document.getElementById('supportForm');
+  const supportFields = supportForm.querySelector('fieldset');
+  const supportSubmit = document.getElementById('supportSubmit');
+  const supportMsg = document.getElementById('supportMsg');
+  const supportClose = supportDialog.querySelector('.home-order-close');
+
+  document.querySelectorAll('[data-open-support]').forEach(trigger => {
+    trigger.addEventListener('click', event => {
+      if (trigger.closest('#wlPagesDropdown')) {
+        togglePagesMenu(event);
+        document.getElementById('wlMenuBtn').focus({preventScroll:true});
+      }
+      supportDialog.showModal();
+    });
+  });
+  supportClose.addEventListener('click', () => supportDialog.close());
+  supportDialog.addEventListener('click', event => {
+    if (event.target === supportDialog) supportDialog.close();
+  });
+  supportDialog.addEventListener('close', () => {
+    if (supportFields.hidden) {
+      supportFields.hidden = false;
+      supportMsg.textContent = '';
+    }
+  });
+
+  supportForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (supportFields.disabled || supportFields.hidden) return;
+    const fields = Object.fromEntries(new FormData(supportForm));
+    supportFields.disabled = true;
+    supportSubmit.textContent = 'جارٍ الإرسال…';
+    supportMsg.textContent = '';
+    supportMsg.classList.remove('error');
+    try {
+      const response = await AarafIntake.submit('/api/support', fields, [], supportSubmit);
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || 'تعذر إرسال المشكلة. حاول مرة أخرى.');
+      }
+      supportForm.reset();
+      supportFields.hidden = true;
+      supportMsg.textContent = 'تم إرسال المشكلة بنجاح، وسيراجعها فريق الدعم الفني.';
+      if (supportDialog.open) supportClose.focus();
+    } catch (error) {
+      supportMsg.classList.add('error');
+      supportMsg.textContent = error.message;
+    } finally {
+      supportFields.disabled = false;
+      supportSubmit.textContent = 'إرسال المشكلة';
+    }
+  });
 
   /* ================= قائمة صفحات الموقع ================= */
 

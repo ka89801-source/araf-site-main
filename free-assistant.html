@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#FAFAF7">
+<title>أعراف | المساعد القانوني الذكي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet">
 <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -8,248 +14,94 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','GTM-WT3FDRTR');</script>
 <!-- End Google Tag Manager -->
-  
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#FAFAF7">
-<title>أعراف | Legal OS</title>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<style>
-  /* منع ظهور شاشة الدخول القديمة داخل صفحة المساعد المجاني */
-  #LP,
-  #PL,
-  #loader {
-    display: none !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-  }
-
-  #AP {
-    display: flex !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-  }
-</style>  
+<link rel="stylesheet" href="free-assistant.css">
+<script defer src="free-assistant.js"></script>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WT3FDRTR"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
-  
-<div class="lp" id="LP">
-  <div class="lbg">
-    <div class="orb o1"></div>
-    <div class="orb o2"></div>
-    <div class="orb o3"></div>
-  </div>
 
-  <div class="lcard">
-    <div class="ll">
-      <img src="logo.png" alt="أعراف">
-    </div>
-
-    <div class="lform">
-      <div class="lfg">
-        <label>الاسم الكامل</label>
-        <input type="text" id="fullname" placeholder="اكتب اسمك الكامل">
-      </div>
-
-      <div class="lfg">
-        <label>رقم الجوال</label>
-        <input type="tel" id="phone" placeholder="05xxxxxxxx">
-      </div>
-
-      <button class="lbtn" id="LB">الدخول إلى المنصة</button>
-    </div>
-
-    <div class="lfooter">© 2026 شركة أعراف — جميع الحقوق محفوظة</div>
-  </div>
-</div>
-
-<div class="platform" id="PL">
-  <div class="mob-ov" id="MO"></div>
-
-  <aside class="side" id="SB">
-    <div class="shd">
-      <div style="display:flex;align-items:center;gap:10px">
-        <div class="slogo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-            <path d="M2 17l10 5 10-5"/>
-            <path d="M2 12l10 5 10-5"/>
-          </svg>
-        </div>
-        <div class="sbr">
-          <span class="s1">أعراف</span>
-          <span class="s2">LEGAL OS</span>
-        </div>
-      </div>
-
-      <button class="sb-close" id="SBC" aria-label="إغلاق القائمة">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
-    </div>
-
-    <nav class="snav">
-      <div class="snl">الرئيسية</div>
-      <button class="snb on" data-p="home">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <polyline points="9 22 9 12 15 12 15 22"/>
-        </svg>
-        <span>لوحة التحكم</span>
-      </button>
-
-      <div class="snl">الأدوات القانونية</div>
-      <button class="snb" data-p="assistant">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-          <path d="M2 17l10 5 10-5"/>
-          <path d="M2 12l10 5 10-5"/>
-        </svg>
-        <span>المساعد القانوني</span>
-        <span class="snbadge">AI</span>
-      </button>
-
-      <button class="snb" data-p="library">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-        </svg>
-        <span>طلب توكيل في قضية</span>
-      </button>
-
-      <button class="snb" data-p="consult">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-        </svg>
-        <span>استشارات المحامين</span>
-      </button>
-
-      <button class="snb" data-p="memo">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-    <path d="M6 3h9l3 3v15H6z"/>
-    <path d="M9 9h6M9 13h6M9 17h4"/>
-  </svg>
-  <span>إعداد مذكرة قانونية</span>
-</button>
-
-   <button class="snb" data-p="najiz">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-    <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
-    <path d="M8 7h8"/>
-    <path d="M8 11h8"/>
-    <path d="M8 15h5"/>
-  </svg>
-  <span>خدمات ناجز</span>
-</button> 
-
-    <button class="sout" id="LOB">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-        <polyline points="16 17 21 12 16 7"/>
-        <line x1="21" y1="12" x2="9" y2="12"/>
+<section class="gate" id="gate" tabindex="-1" aria-labelledby="gTitle">
+  <div class="g-main">
+    <div class="g-stage" id="gStage" aria-hidden="true">
+      <svg class="g-layers" viewBox="0 0 360 300" aria-hidden="true" focusable="false">
+        <defs><rect id="terrace" x="-.5" y="-.5" width="1" height="1" rx=".17" vector-effect="non-scaling-stroke"/></defs>
+        <g class="g-ly" style="--i:0"><g class="g-li">
+          <g transform="translate(180 221.0) scale(1 .5) rotate(45) scale(232.0)"><use href="#terrace" class="slab"/></g>
+          <g transform="translate(180 214.0) scale(1 .5) rotate(45) scale(232.0)"><use href="#terrace" class="face" style="--alpha:0.42"/></g>
+        </g></g>
+        <g class="g-ly" style="--i:1"><g class="g-li">
+          <g transform="translate(180 199.8) scale(1 .5) rotate(45) scale(199.6)"><use href="#terrace" class="slab"/></g>
+          <g transform="translate(180 192.8) scale(1 .5) rotate(45) scale(199.6)"><use href="#terrace" class="face" style="--alpha:0.54"/></g>
+        </g></g>
+        <g class="g-ly" style="--i:2"><g class="g-li">
+          <g transform="translate(180 178.6) scale(1 .5) rotate(45) scale(167.2)"><use href="#terrace" class="slab"/></g>
+          <g transform="translate(180 171.6) scale(1 .5) rotate(45) scale(167.2)"><use href="#terrace" class="face" style="--alpha:0.65"/></g>
+        </g></g>
+        <g class="g-ly" style="--i:3"><g class="g-li">
+          <g transform="translate(180 157.4) scale(1 .5) rotate(45) scale(134.8)"><use href="#terrace" class="slab"/></g>
+          <g transform="translate(180 150.4) scale(1 .5) rotate(45) scale(134.8)"><use href="#terrace" class="face" style="--alpha:0.77"/></g>
+        </g></g>
+        <g class="g-ly" style="--i:4"><g class="g-li">
+          <g transform="translate(180 136.2) scale(1 .5) rotate(45) scale(102.4)"><use href="#terrace" class="slab"/></g>
+          <g transform="translate(180 129.2) scale(1 .5) rotate(45) scale(102.4)"><use href="#terrace" class="face" style="--alpha:0.88"/></g>
+        </g></g>
+        <g class="g-ly" style="--i:5"><g class="g-li">
+          <g transform="translate(180 115.0) scale(1 .5) rotate(45) scale(70.0)"><use href="#terrace" class="slab"/></g>
+          <g transform="translate(180 108.0) scale(1 .5) rotate(45) scale(70.0)"><use href="#terrace" class="face rim" style="--alpha:1.00"/></g>
+        </g></g>
       </svg>
-      تسجيل الخروج
-    </button>
-
-    <div class="sft">
-      <div class="senv"><span class="sdot"></span><span>منصة أعراف</span></div>
+      <div class="g-markp" id="gMarkP"><span class="g-mark" id="gMark"><img src="free-assistant-mark.png" alt=""></span></div>
     </div>
-  </aside>
+    <div class="g-copy">
+      <h1 class="g-title" id="gTitle"><span class="g-line"><span>مسألتك القانونية</span></span><span class="g-line"><span>تبدأ <span class="g-hl">من هنا</span>.</span></span></h1>
+      <p class="g-desc">اشرح لمساعد أعراف مسألتك، وتعرّف على حقوقك وخياراتك وفق الأنظمة السعودية.</p>
+    </div>
+  </div>
+  <div class="g-foot">
+    <button class="g-cta" id="gStart" type="button"><span class="lb">ابدأ محادثتك</span><span class="arr" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></span></button>
+    <p class="g-hint" aria-hidden="true">أو اضغط <kbd>Enter</kbd></p>
+  </div>
+</section>
 
-  <div class="mn" id="MN">
-    <header class="tp">
-      <button class="tpmenu" id="MB" aria-label="فتح القائمة">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="3" y1="6" x2="21" y2="6"/>
-          <line x1="3" y1="12" x2="15" y2="12"/>
-          <line x1="3" y1="18" x2="18" y2="18"/>
-        </svg>
-      </button>
-      <div class="tpbc">
-        <span>أعراف</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-        <b id="BC">لوحة التحكم</b>
+<div class="app" id="app" inert aria-hidden="true">
+  <header class="top" id="top">
+    <div class="top-in">
+      <a class="brand" href="services.html" aria-label="أعراف، الخدمات"><span class="brand-mark"><img src="free-assistant-mark.png" alt=""></span><span><span class="brand-name">أعراف</span><span class="brand-sub">المساعد القانوني الذكي</span></span></a>
+      <div class="top-acts"><button class="ibtn" id="restart" aria-label="محادثة جديدة" title="محادثة جديدة" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    </div>
+  </header>
+
+  <main class="scroll" id="scroll" tabindex="0" aria-label="المحادثة">
+    <div class="thread">
+      <h1 class="sr" id="chat-title" tabindex="-1">محادثة مع مساعد أعراف القانوني</h1>
+      <div id="log" role="log" aria-live="polite" aria-label="رسائل المحادثة" aria-relevant="additions"></div>
+      <div class="qr" id="actions" role="group" aria-label="خيارات الاستيضاح" hidden><div id="choices"></div></div>
+      <div id="working" role="status" hidden><div class="row ai last first" id="typing"><span class="av"><img src="free-assistant-mark.png" alt=""></span><span class="typing" aria-hidden="true"><i></i><i></i><i></i></span></div><div id="work-card" class="work" hidden><div class="work-h"><span class="spin"></span>نُعدّ إجابتك</div></div><div class="work-stage" id="activity"></div></div>
+      <div class="work" id="failure" hidden><p id="error" role="alert"></p><button class="chip" id="retry">إعادة المحاولة</button> <button class="chip subtle" id="revise">تعديل رسالتي</button></div>
+    </div>
+  </main>
+
+  <button class="new-pill show" id="latest" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>رسالة جديدة</button>
+
+  <footer class="dock" id="dock">
+    <form class="dock-in" id="composer" hidden>
+      <div class="edit-bar" id="editBar" hidden><span>تعديل: <b id="editText"></b></span><button type="button" class="ibtn" id="editCancel" aria-label="إلغاء التعديل"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <div class="file" id="file-info" hidden><span class="file-ic">TXT</span><div class="file-b"><span class="file-n" id="filename"></span></div><button type="button" class="ibtn" id="remove" aria-label="إزالة المرفق">×</button></div>
+      <div class="composer">
+        <button type="button" class="att" id="attach" aria-label="إرفاق مستند نصي TXT" title="إرفاق مستند نصي TXT" hidden><svg class="i" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg></button>
+        <label for="entry" class="sr">رسالتك</label>
+        <textarea id="entry" required maxlength="8000" rows="1" placeholder="اكتب سؤالك" enterkeyhint="send"></textarea>
+        <button class="send" id="send" aria-label="إرسال" disabled><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
       </div>
-    </header>
-    <main class="pc" id="PC"></main>
-  </div>
+    </form>
+  </footer>
 </div>
 
-<div class="ap" id="AP">
-  <div class="atop">
-    <button class="abk" id="ABK" aria-label="العودة إلى الرئيسية">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <path d="M19 12H5"/>
-        <path d="M12 19l7-7-7-7"/>
-      </svg>
-      العودة إلى الرئيسية
-    </button>
-
-    <div class="abrand">
-      <div class="ablogo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-          <path d="M2 17l10 5 10-5"/>
-        </svg>
-      </div>
-      <span class="abtxt">المساعد القانوني</span>
-    </div>
-
-    <div class="abdg"><span class="adot"></span><span>مجاني</span></div>
-  </div>
-
-  <div class="abdy"><div id="M"></div></div>
-  <div class="aftr"><p>شركة أعراف للمحاماة © 2026</p></div>
-</div>
-
-<div class="mdl" id="MDL">
-  <div class="mdlb">
-    <div class="mdlh">
-      <h3 id="mdlT"></h3>
-      <button class="mdlx" onclick="cM()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
-    </div>
-    <div class="mdlbd" id="mdlB"></div>
-    <div class="mdlft">
-      <button class="bs" onclick="cM()">إلغاء</button>
-      <button class="bp" id="mdlA">تنفيذ</button>
-    </div>
-  </div>
-</div>
-
-<div class="toast" id="T"></div>
-
-<div id="loader" class="loader-overlay">
-  <div class="loader-shell">
-    <div class="loader-ring"></div>
-    <div class="loader-core">
-      <div class="loader-logo-wrap">
-        <img src="logo.png" alt="أعراف" class="loader-logo">
-      </div>
-    </div>
-    <div class="loader-glow"></div>
-    <div class="loader-text">جاري تجهيز تجربتك...</div>
-    <div class="loader-subtext">يرجى الانتظار لحظات</div>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>  
-<script src="free-assistant.js"></script>
-</body>
-</html>
+<dialog id="reset-dialog" class="sheet" aria-labelledby="sheetTitle"><div class="sheet-grip"></div><h3 id="sheetTitle">بدء محادثة جديدة؟</h3><p>ستُمسح رسائل هذه الجلسة من الصفحة.</p><form class="sheet-f" method="dialog"><button class="btn btn-line" value="cancel" autofocus>البقاء هنا</button><button class="btn btn-dark" value="reset">محادثة جديدة</button></form></dialog>
+<div id="notice" class="toast" role="status"></div>
+<input id="attachment" type="file" accept=".txt,text/plain" hidden>
+<noscript>يحتاج المساعد إلى تفعيل جافاسكريبت.</noscript>
+</body></html>
